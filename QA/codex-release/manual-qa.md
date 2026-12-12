@@ -1,0 +1,1 @@
+Open `QA/codex-release/report.html` and compare the linked JSON with the three passing cases. Check that the new and resumed callbacks share one UUID, return `QA-new` and `QA-resume`, and reject incomplete and switched threads. Confirm zero failures.

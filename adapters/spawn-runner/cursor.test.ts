@@ -96,7 +96,7 @@ test("warmupMcps is a no-op when CURSOR_MCP_WARMUP_MS=0", async () => {
 	}) as unknown as typeof _impl.spawn;
 	try {
 		const log = fs.createWriteStream(path.join(tmpHome, "warmup-skip.log"));
-		await warmupMcps({ workdir: "/repo" }, "/repo", log);
+		await warmupMcps({ workdir: "/repo", mode: "trigger", consumers: ["spawn:cursor"] }, "/repo", log);
 		await new Promise<void>((resolve) => log.end(resolve));
 		assert.equal(spawns, 0);
 	} finally {
@@ -122,7 +122,7 @@ test("warmupMcps resolves early when mcp list exits", async () => {
 		const logPath = path.join(tmpHome, "warmup-ok.log");
 		const log = fs.createWriteStream(logPath);
 		const started = Date.now();
-		await warmupMcps({ workdir: "/repo" }, "/repo", log);
+		await warmupMcps({ workdir: "/repo", mode: "trigger", consumers: ["spawn:cursor"] }, "/repo", log);
 		await new Promise<void>((resolve) => log.end(resolve));
 		assert.ok(Date.now() - started < 2000, "should not wait for the full timeout");
 		const text = fs.readFileSync(logPath, "utf8");

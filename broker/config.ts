@@ -71,7 +71,7 @@ export interface HookConfig {
 	secret?: string;
 	/** Secret used to verify an HMAC-SHA256 signature of the raw body (X-Signature: sha256=<hex>). */
 	hmacSecret?: string;
-	/** Output adapters that consume this hook's events, e.g. ["spawn:claude"], ["queue"]; spawn:<claude|free-code|cursor|copilot>. */
+	/** Output adapters that consume this hook's events, e.g. ["spawn:claude"], ["queue"]; spawn:<claude|free-code|cursor|copilot|codex>. */
 	consumers: string[];
 	/** Template for prompts sent to spawned agents. {{payload}} and {{hook}} are interpolated. */
 	promptTemplate?: string;

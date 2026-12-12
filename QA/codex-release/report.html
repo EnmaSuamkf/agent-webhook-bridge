@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge · Codex release QA</title>
+<style>
+body{max-width:62rem;margin:5vh auto;padding:0 1rem;font:1rem/1.55 system-ui;color:#172c38}
+h1,h2{line-height:1.2}h2{margin-top:2rem}strong{color:#086243}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.7rem;border-bottom:1px solid #cddbdc}
+th{background:#edf5f5}code{overflow-wrap:anywhere}a{color:#135f80}
+@media(max-width:600px){table,tbody,tr,th,td{display:block}thead{display:none}td:before{content:attr(data-label);font-weight:bold;display:block}}
+</style>
+<main>
+<header>Codex release 1/3 · agent-webhook-bridge · 2026-12-13</header>
+<h1>Bridge QA <strong>passed</strong></h1>
+<p>Planned 3 · Executed 3 · Passed 3 · Failed 0</p>
+<h2>Creation summary</h2>
+<p>Phase 1 validates the bridge contract for Target D1/C1 and C3. QA ran on main against the disposable broker started in step 07. The module script reused the adapter tests and added four dispatch inputs with a local Codex executable fixture. The approved regression run passed 81 tests with zero failures or skips.</p>
+<h2>Case results</h2>
+<table>
+<thead><tr><th>Case</th><th>Expected</th><th>Actual</th></tr></thead>
+<tbody>
+<tr><th>C1 · Health<br><strong>passed</strong></th>
+<td data-label="Expected">A fresh, owned broker responds to GET /health on loopback port 8994.</td>
+<td data-label="Actual">HTTP 200 at <code>127.0.0.1:8994/health</code>. The probe matched the daemon identity and readiness marker on main.</td></tr>
+<tr><th>C2 · Dispatch<br><strong>passed</strong></th>
+<td data-label="Expected">New and resumed turns preserve the fixture UUID and return the final message. Reject incomplete and switched threads.</td>
+<td data-label="Actual">Both callbacks matched the expected UUID and final text shown below. Both invalid turns produced failure callbacks. The original fixture tests also detected altered session IDs and results.</td></tr>
+<tr><th>C3 · Permissions<br><strong>passed</strong></th>
+<td data-label="Expected">Default, manual and plan use read-only. acceptEdits, auto and dontAsk use workspace-write. Only explicit bypassPermissions selects danger-full-access.</td>
+<td data-label="Actual">All argument assertions passed. Each of the three in-memory mapping changes caused a previously passing assertion to fail as expected. No real full-access agent ran.</td></tr>
+</tbody></table>
+<h2>Dispatch evidence</h2>
+<p>The real dispatcher selected <code>spawn:codex</code> and ran the local JSONL fixture. The worker intercepted callback requests in memory. The expected and observed <code>session_id</code> for both valid turns was <code>01234567-aaaa-bbbb-cccc-0123456789ab</code>.</p>
+<ul>
+<li>New turn returned <code>result = QA-new</code>.</li>
+<li>Resume used the same UUID and returned <code>result = QA-resume</code>.</li>
+<li>Missing turn completion and a changed thread UUID each returned <code>ok = false</code> with the invalid or incomplete turn error.</li>
+</ul>
+<p><a href="api-results.json">Machine-readable results</a> were read back and checked against the case summary and dispatch evidence. The script exited successfully.</p>
+<pre>{"planned":3,"executed":3,"passed":3,"failed":0}</pre>
+<h2>Isolation and cleanup</h2>
+<p>Step 07 started and probed a private broker with separate AWB, Target and Codex homes, a disposable database and file mail. The listener was restricted to loopback. Test workers blocked network connections and nested listeners. The dispatch worker used its own temporary SQLite records and logs. The script removed adapter and dispatch directories in cleanup blocks. Environment and module overrides ended with the workers. No persistent settings changed. The broker remains available for the workflow cleanup step.</p>
+<h2>Manual QA note</h2>
+<p>Open <code>QA/codex-release/report.html</code> and compare both callback results and rejection flags with <a href="api-results.json">api-results.json</a>. Confirm the three passes and zero failures.</p>
+</main></html>
