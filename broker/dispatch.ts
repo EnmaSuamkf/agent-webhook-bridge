@@ -13,6 +13,7 @@
  * SQLite remain the source of truth if it fails.
  */
 import { runClaude } from "../adapters/spawn-runner/claude.ts";
+import { runCodex } from "../adapters/spawn-runner/codex.ts";
 import { runCopilot } from "../adapters/spawn-runner/copilot.ts";
 import { runCursor } from "../adapters/spawn-runner/cursor.ts";
 import { runFreeCode } from "../adapters/spawn-runner/free-code.ts";
@@ -267,6 +268,7 @@ const SPAWN_RUNNERS: Record<string, { tag: string; run: typeof runClaude }> = {
 	"spawn:free-code": { tag: "free-code", run: runFreeCode },
 	"spawn:cursor": { tag: "cursor", run: runCursor },
 	"spawn:copilot": { tag: "copilot", run: runCopilot },
+	"spawn:codex": { tag: "codex", run: runCodex },
 };
 
 /**

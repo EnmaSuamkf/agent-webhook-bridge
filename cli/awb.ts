@@ -26,14 +26,14 @@ Commands:
   start                                  Run the broker (foreground)
   add <name> [options]                   Register a hook
     --trigger | --queue                  Delivery mode (default: trigger)
-    --runner <claude|free-code|cursor|copilot>
+    --runner <claude|free-code|cursor|copilot|codex>
                                           Which CLI to spawn for trigger hooks (default: claude).
                                           Shortcut for --consumer spawn:<runner>.
                                           The free-code adapter maps --permission-mode to its
                                           --tools flag set (see below) and resumes sessions by
                                           .jsonl path instead of a claude session uuid.
     --consumer <c>                       Repeatable; default spawn:claude for trigger, queue otherwise.
-                                          spawn:<runner> (claude, free-code, cursor, copilot) picks
+                                          spawn:<runner> (claude, free-code, cursor, copilot, codex) picks
                                           the CLI to wake.
     --prompt-template <text>             Prompt template for spawned agents ({{payload}}, {{hook}})
     --workdir <dir>                      cwd for spawned agent processes
@@ -50,7 +50,7 @@ Commands:
                                           (cwd + /tmp); bypassPermissions→--allow-all.
     --model <id>                         Model id for spawned runs, passed as --model <id>.
                                           Unset (or empty) = the CLI's default model.
-    --visible                            Run the spawned agent (claude, free-code, cursor or copilot) in a visible
+    --visible                            Run the spawned agent (claude, free-code, cursor, codex or copilot) in a visible
                                           gnome-terminal window (streams live, closes when done)
                                           instead of hidden. Falls back to hidden if
                                           gnome-terminal isn't installed.
@@ -153,7 +153,7 @@ async function main(): Promise<void> {
 		const model = flagValue(rest, "--model")?.trim();
 		const visible = rest.includes("--visible");
 		const runnerArg = flagValue(rest, "--runner");
-		const VALID_RUNNERS = ["claude", "free-code", "cursor", "copilot"] as const;
+		const VALID_RUNNERS = ["claude", "free-code", "cursor", "copilot", "codex"] as const;
 		if (runnerArg && !VALID_RUNNERS.includes(runnerArg as (typeof VALID_RUNNERS)[number])) {
 			console.error(`Invalid --runner '${runnerArg}'. Choices: ${VALID_RUNNERS.join(", ")}`);
 			process.exitCode = 1;

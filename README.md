@@ -4,7 +4,7 @@ A standalone HTTP broker that receives external webhooks (CI, GitHub, Flowise…
 coding agent — either as a brand-new session or by resuming an existing one — without the agent
 having to be running beforehand.
 
-Two runtimes are supported in the spawn adapter: **Claude Code** (the default) and **[free-code](https://github.com/EnmaSuamkf/free-code)**.
+The spawn adapters support **Claude Code** (the default), **Codex**, **Cursor**, **GitHub Copilot** and **[free-code](https://github.com/EnmaSuamkf/free-code)**.
 They share the same hook protocol (`secret`/`callbackUrl`/`sessionId`), so the broker, the AgentMesh hub, and the caller code stay runtime-agnostic — you just pick which CLI a hook spawns with `--runner`.
 
 This is phase 1 of the roadmap (see [`PLAN.md`](PLAN.md)): broker + spawn adapter. The full guide with more examples lives in [`web-docs/index.html`](web-docs/index.html)
@@ -663,7 +663,7 @@ it's what the demo agent in [`PLAN.md §4.3`](PLAN.md) maps to once you swap `--
 | `awb list` | Lists all registered hooks. |
 | `awb url <name>` | Shows the URL and auth header for a hook. |
 | `awb events [name]` | Shows the most recently received events (and their status) from SQLite. |
-| `awb test <name> [--body <json>] [--session-id <id>]` | Fires a real event against the running broker, with or without `sessionId` (a claude uuid or a free-code `.jsonl` path). |
+- Codex CLI uses `spawn:codex` with `codex exec --json` and resumes by thread UUID.
 
 ---
 

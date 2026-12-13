@@ -1,0 +1,15 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA de Codex · Target</title><style>
+body{font:16px/1.6 system-ui;color:#172739;background:#f5f7fa;margin:auto;max-width:980px;padding:4vw}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.15}h2{font-size:22px;margin-top:2em}
+small,b,a{color:#006651}table{width:100%;background:white;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:.65em;border-bottom:1px solid #dde4ee}img{width:100%;border:1px solid #ccd5de;border-radius:8px}
+code{overflow-wrap:anywhere}section{overflow:auto}figure{margin:1em 0}figcaption{margin-bottom:1em}
+</style><main><small>12 DIC 2026 · NODE 24.21.0 · CODEX CLI 0.177.3</small><h1>Adaptador de Codex</h1><p><b>61 pruebas aprobadas.</b> TypeScript pasó después de completar dos fixtures de Cursor con el modo y los consumidores requeridos.</p><p>Se verificaron los argumentos de permisos, selección de modelo, reanudación por UUID, respuesta final y rechazo de sesiones incompletas o distintas. El Hub usó el repositorio original con AWB_DIR.</p><h2>Dos clientes conectados</h2><p>El operador creó Remote Codex QA desde la API del servidor. El cliente seleccionado lo ejecutó en Docker y el segundo mantuvo su lista vacía. Ambos eran instancias locales aisladas, con la misma cuenta del proveedor.</p>
+<p>El último paso respondió <code>MAGNOLIA83 INDEPENDENT92</code>. El primer marcador procedía del contexto remoto y el segundo de la respuesta independiente. El servidor recibió el texto en modo completo, separó las sesiones y filtró ambos workflows por codex. Local Codex QA ejecutó también un pipeline Command.</p><h2>Consumo remoto verificado</h2>
+<p>Los últimos eventos de cada hilo, el Hub y la API de Target Server coincidieron. El modelo fue gpt-6.3-astra. La caché forma parte de la entrada y el razonamiento forma parte de la salida.</p>
+<section><table><tr><th>Sesión</th><th>Entrada</th><th>Caché</th><th>Salida</th><th>Contexto estimado</th></tr>
+<tr><td>Principal</td><td>43.688</td><td>38.016</td><td>47</td><td>14.896 / 258.400</td></tr>
+<tr><td>Standalone</td><td>14.301</td><td>9.344</td><td>8</td><td>14.309 / 258.400</td></tr>
+<tr><th>Total</th><th>57.989</th><th>47.360</th><th>55</th><th>5,8 % del hilo principal</th></tr></table></section>
+<p>Las dos sesiones declararon cero tokens de razonamiento. El servidor mostró el coste sin valorar porque no había regla de precio. La ocupación se estima a partir de la última solicitud.</p><h2>Alcance</h2><p>La prueba usó servidores de bucle local. No se validaron dos cuentas independientes del proveedor, despliegue externo ni llamadas TCP desde Docker al Hub. Las pruebas de compactación usaron datos simulados. No se forzaron todos los escenarios de caída, recuperación y cuota con el CLI real. Se observó un 429 transitorio que el CLI recuperó.</p></main></html>

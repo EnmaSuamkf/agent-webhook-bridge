@@ -1,0 +1,43 @@
+{
+  "planned": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "C1",
+      "title": "Fresh broker GET /health on loopback port 8994",
+      "passed": true
+    },
+    {
+      "id": "C2",
+      "title": "New and resumed turns, final answer and rejected thread changes",
+      "passed": true
+    },
+    {
+      "id": "C3",
+      "title": "Read-only, workspace-write and explicit full-access arguments",
+      "passed": true
+    }
+  ],
+  "dispatchEvidence": [
+    {
+      "turn": "new",
+      "session_id": "01234567-aaaa-bbbb-cccc-0123456789ab",
+      "result": "QA-new"
+    },
+    {
+      "turn": "resume",
+      "session_id": "01234567-aaaa-bbbb-cccc-0123456789ab",
+      "result": "QA-resume"
+    },
+    {
+      "turn": "incomplete",
+      "rejected": true
+    },
+    {
+      "turn": "switched",
+      "rejected": true
+    }
+  ]
+}
