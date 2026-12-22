@@ -143,3 +143,62 @@ test("spawnArgs passes --model as two argv items on new and resumed runs, and om
 		for (const m of [undefined, ""]) assert.equal(spawnArgs("p", "json", "/repo", sid, "acceptEdits", m).includes("--model"), false);
 	}
 });
+
+test("an aborted warm-up is stopped with its process group, and settles only once its process has exited", { timeout: 20_000 }, async () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awb-cursor-warmup-"));
+	const bin = path.join(dir, "bin");
+	fs.mkdirSync(bin);
+	// A fake `agent` that records its pid, then sleeps as a warm-up would while MCP servers connect.
+	fs.writeFileSync(path.join(bin, "agent"), '#!/bin/sh\necho $$ > "$PWD/agent.pid"\nsleep 30\n', { mode: 0o755 });
+	const oldPath = process.env.PATH;
+	process.env.PATH = `${bin}:${oldPath}`;
+	const log = fs.createWriteStream(path.join(dir, "warm.log"));
+	try {
+		const controller = new AbortController();
+		const hook = { mode: "trigger", consumers: ["spawn:cursor"], workdir: dir } as never;
+		const done = warmupMcps(hook, dir, log, controller.signal);
+		const pidFile = path.join(dir, "agent.pid");
+		for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 25));
+		assert.ok(fs.existsSync(pidFile), "the fake warm-up started");
+		const pid = Number(fs.readFileSync(pidFile, "utf8").trim());
+
+		controller.abort();
+		const settled = await Promise.race([
+			done.then(() => true),
+			new Promise<boolean>((r) => setTimeout(() => r(false), 8000)),
+		]);
+		assert.equal(settled, true, "the warm-up resolved after it was stopped");
+		let stillRunning = true;
+		try {
+			process.kill(pid, 0);
+		} catch {
+			stillRunning = false;
+		}
+		assert.equal(stillRunning, false, "its process is gone when the promise resolves");
+	} finally {
+		process.env.PATH = oldPath;
+		await new Promise((r) => log.end(r));
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a warm-up whose signal is already aborted never starts", async () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awb-cursor-warmup-"));
+	const log = fs.createWriteStream(path.join(dir, "warm.log"));
+	let spawned = false;
+	const original = _impl.spawn;
+	_impl.spawn = (() => {
+		spawned = true;
+		throw new Error("must not spawn");
+	}) as unknown as typeof _impl.spawn;
+	try {
+		const controller = new AbortController();
+		controller.abort();
+		await warmupMcps({ mode: "trigger", consumers: ["spawn:cursor"] } as never, dir, log, controller.signal);
+		assert.equal(spawned, false);
+	} finally {
+		_impl.spawn = original;
+		await new Promise((r) => log.end(r));
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});

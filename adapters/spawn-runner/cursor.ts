@@ -86,9 +86,43 @@ export const _impl = { spawn };
  * can finish connecting. Best-effort: a non-zero exit or a timeout still lets
  * the real run proceed — the warm-up only buys time, it is not a gate.
  */
-export function warmupMcps(hook: HookConfig, workdir: string, logStream: fs.WriteStream): Promise<void> {
+/** How long a warm-up that was told to stop gets, after SIGTERM, before SIGKILL. */
+const WARMUP_KILL_GRACE_MS = 2000;
+
+/**
+ * Stops a warm-up and whatever it started: its process group gets SIGTERM, then
+ * SIGKILL after a grace period. A child without a pid (a test seam) is signalled directly.
+ */
+function stopWarmup(child: ChildProcess): void {
+	const send = (sig: NodeJS.Signals): void => {
+		try {
+			if (child.pid !== undefined) process.kill(-child.pid, sig);
+			else child.kill(sig);
+		} catch {
+			try {
+				child.kill(sig);
+			} catch {
+				// already gone
+			}
+		}
+	};
+	send("SIGTERM");
+	setTimeout(() => send("SIGKILL"), WARMUP_KILL_GRACE_MS).unref();
+}
+
+/**
+ * Runs `agent mcp list` before the first turn of a new session so MCP servers
+ * can finish connecting. Best-effort: a non-zero exit or a timeout still lets
+ * the real run proceed — the warm-up only buys time, it is not a gate.
+ *
+ * `signal` belongs to a gated run's warm-up, which runs under the workdir lock:
+ * once the run is over (aborted, or killed while the warm-up ran) the warm-up is
+ * stopped, and the promise resolves only when its process has closed. A warm-up
+ * whose signal has already aborted never starts.
+ */
+export function warmupMcps(hook: HookConfig, workdir: string, logStream: fs.WriteStream, signal?: AbortSignal): Promise<void> {
 	const timeoutMs = warmupTimeoutMs();
-	if (timeoutMs === 0) return Promise.resolve();
+	if (timeoutMs === 0 || signal?.aborted) return Promise.resolve();
 
 	const run = wrapForSandbox(BINARY, warmupArgs(workdir), hook);
 	logStream.write(`# MCP warm-up (new session, step stays queued until the real run starts)\n`);
@@ -97,27 +131,40 @@ export function warmupMcps(hook: HookConfig, workdir: string, logStream: fs.Writ
 	return new Promise((resolve) => {
 		let child: ChildProcess;
 		try {
-			child = _impl.spawn(run.binary, run.args, { cwd: workdir, stdio: ["ignore", "pipe", "pipe"], ...(run.env ? { env: { ...process.env, ...run.env } } : {}) });
+			// Its own process group, so a stop reaches the MCP servers it started as well.
+			child = _impl.spawn(run.binary, run.args, {
+				cwd: workdir,
+				stdio: ["ignore", "pipe", "pipe"],
+				detached: true,
+				...(run.env ? { env: { ...process.env, ...run.env } } : {}),
+			});
 		} catch {
 			logStream.write("\n# MCP warm-up: spawn failed — continuing with the real run\n\n");
 			resolve();
 			return;
 		}
 		let settled = false;
+		let onAbort: (() => void) | undefined;
 		const finish = (note: string): void => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
+			if (onAbort) signal?.removeEventListener("abort", onAbort);
 			logStream.write(`\n# MCP warm-up: ${note}\n\n`);
 			resolve();
 		};
 		const timer = setTimeout(() => finish(`timed out after ${timeoutMs}ms — continuing`), timeoutMs);
+		if (signal) {
+			onAbort = () => stopWarmup(child);
+			signal.addEventListener("abort", onAbort, { once: true });
+		}
 		child.stdout?.on("data", (chunk: Buffer) => logStream.write(chunk));
 		child.stderr?.on("data", (chunk: Buffer) => logStream.write(chunk));
 		child.on("close", (code) => finish(`finished (exit ${code ?? "null"})`));
 		child.on("error", (err) => finish(`spawn error (${String(err)})`));
 	});
 }
+
 
 /**
  * The argv `runCursor` spawns `agent` with (after the binary). Extracted so
@@ -190,13 +237,23 @@ export async function runCursor(
 	if (gate) {
 		// Gated (B1): the warm-up also executes the agent CLI, so it waits for the
 		// check. It runs under the workdir lock, after the check says proceed and
-		// before `started` — the same order as an ungated run.
+		// before `started` — the same order as an ungated run. It belongs to the
+		// run: once the run is over (aborted, or killed while the warm-up ran) the
+		// warm-up is stopped, and the run settles only after it has exited.
+		const warmup = new AbortController();
+		let warming: Promise<void> = Promise.resolve();
 		logStream.write(header);
-		return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, async () => {
+		const result = await runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, async () => {
 			const decision = await gate();
-			if (decision.proceed && mode === "new") await warmupMcps(hook, cwd, logStream);
+			if (decision.proceed && mode === "new") {
+				warming = warmupMcps(hook, cwd, logStream, warmup.signal);
+				await warming;
+			}
 			return decision;
-		}).then(finish);
+		});
+		warmup.abort();
+		await warming;
+		return finish(result);
 	}
 	// Warm-up runs before `runHidden`, which is what fires `onStarted` — so the
 	// hub step stays `queued` until MCPs have had a chance to connect.

@@ -245,6 +245,19 @@ test("codex: a limit named only in the message, and an error given as a plain st
 	assert.deepEqual(codexUsageLimit(codexLimitStringError), { failure: { kind: "usage_limit", resetsAt: null }, sessionId: CODEX_SESSION });
 });
 
+test("codex: a terminal failure decides: an earlier usage-limit stream error does not make a later authentication or context failure a usage limit", () => {
+	const earlier = line({ type: "error", message: CURLY_LIMIT_TEXT, codex_error_info: "usage_limit_exceeded" });
+	const auth = line({ type: "turn.failed", error: { message: "Authentication failed. Sign in again." } });
+	assert.equal(codexUsageLimit([...codexStart, earlier, auth].join("\n")), undefined, "authentication failure after an earlier limit");
+	const overflow = line({ type: "turn.failed", error: { message: "Context window exceeded." } });
+	assert.equal(codexUsageLimit([...codexStart, earlier, overflow].join("\n")), undefined, "context overflow after an earlier limit");
+});
+
+test("codex: a stream error is the reason when the turn reported no failure of its own", () => {
+	const streamOnly = [...codexStart, line({ type: "error", message: CURLY_LIMIT_TEXT, codex_error_info: "usage_limit_exceeded" })].join("\n");
+	assert.deepEqual(codexUsageLimit(streamOnly), { failure: { kind: "usage_limit", resetsAt: null }, sessionId: CODEX_SESSION });
+});
+
 test("codex: negatives: a rate limit, a spend cap, an authentication failure, a completed turn quoting the limit and a failed turn quoting it are not usage limits", () => {
 	assert.equal(codexUsageLimit(codexTransient), undefined, "a transient rate limit");
 	assert.equal(codexUsageLimit(codexSpend), undefined, "a spend cap is not the subscription limit");
@@ -345,6 +358,20 @@ test("codex end to end: an incomplete turn that exited 0 still reports the limit
 	assert.equal(payload.ok, false, "an incomplete turn is not ok");
 	assert.equal(payload.session_id, CODEX_SESSION);
 	assert.deepEqual(payload.failure, { kind: "usage_limit", resetsAt: null });
+});
+
+test("codex end to end: a long turn's final usage-limit failure is still reported (the captured stdout is capped, so the log is read)", async () => {
+	const filler = line({ type: "item.completed", item: { id: "item_filler", type: "agent_message", text: "x".repeat(1024) } });
+	const lines = [...codexStart];
+	for (let i = 0; i < 5200; i++) lines.push(filler);
+	lines.push(line({ type: "turn.failed", error: { message: CURLY_LIMIT_TEXT, codex_error_info: "usage_limit_exceeded" } }));
+	const output = lines.join("\n") + "\n";
+	assert.ok(output.length > 4 * 1024 * 1024, "the output is larger than the captured stdout cap");
+	fakeCli(output, 1);
+	const payload = callbackPayload(await runCodex(hook("spawn:codex"), event()));
+	assert.equal(payload.ok, false);
+	assert.equal(payload.session_id, CODEX_SESSION, "the thread id from the head of the stream is kept");
+	assert.deepEqual(payload.failure, { kind: "usage_limit", resetsAt: null }, "the failure at the tail is reported");
 });
 
 test("codex end to end: a rate-limited turn and a completed turn quoting the limit report no failure field", async () => {

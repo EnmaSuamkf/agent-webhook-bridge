@@ -83,6 +83,14 @@ async function waitFor(cond: () => boolean, what: string, timeoutMs = 10_000): P
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** The JSON body of a request, or the raw text when it is not JSON. */
+const parseBody = (raw: string): Record<string, unknown> => {
+	try {
+		return JSON.parse(raw) as Record<string, unknown>;
+	} catch {
+		return { raw };
+	}
+};
 
 async function freePort(): Promise<number> {
 	const probe = http.createServer();
@@ -97,7 +105,7 @@ interface Setup {
 	answers: Map<string, Answer>;
 	events: Seen[];
 	logs: string[];
-	submit(tag: string, opts?: { slow?: boolean; preflight?: boolean; preflightUrl?: string }): Promise<void>;
+	submit(tag: string, opts?: { slow?: boolean; preflight?: boolean; preflightUrl?: string; noJobId?: boolean }): Promise<void>;
 	abort(tag: string): Promise<Record<string, unknown>>;
 	kinds(tag: string): Kind[];
 	resultOf(tag: string): Record<string, unknown> | undefined;
@@ -123,7 +131,7 @@ async function setup(opts: { visible?: boolean; consumer?: string } = {}): Promi
 		req.on("end", async () => {
 			const at = Date.now();
 			if (kind === "preflight") {
-				events.push({ kind: "preflight", tag, at });
+				events.push({ kind: "preflight", tag, at, body: parseBody(raw) });
 				const answer = answers.get(tag) ?? { status: 200, body: JSON.stringify({ proceed: true }) };
 				if (answer.hang) return; // never answers: the broker's timeout or its abort ends the request
 				if (answer.delayMs) await sleep(answer.delayMs);
@@ -167,6 +175,7 @@ async function setup(opts: { visible?: boolean; consumer?: string } = {}): Promi
 				callbackUrl: `${hubUrl}/result/${tag}`,
 				startedCallbackUrl: `${hubUrl}/started/${tag}`,
 			};
+			if (o.noJobId) delete body.jobId;
 			if (o.preflight !== false) body.preflightUrl = o.preflightUrl ?? `${hubUrl}/preflight/${tag}`;
 			if (o.slow) body.slow = true;
 			const res = await fetch(`http://127.0.0.1:${port}/hook/${HOOK}`, {
@@ -230,6 +239,7 @@ test("proceed: the agent runs once, after the check and before the started callb
 	await s.waitResult("p1");
 
 	assert.deepEqual(s.kinds("p1"), ["preflight", "started", "result"]);
+	assert.deepEqual(s.events.find((e) => e.kind === "preflight" && e.tag === "p1")?.body, { preflight: true, jobId: "p1" }, "the check carries the preflight flag and the jobId");
 	assert.equal(s.runs(), 1, "the agent ran exactly once");
 	assert.deepEqual(s.resultOf("p1"), { ok: true, exitCode: 0, mode: "new", result: "done", session_id: "sess-test" });
 });
@@ -324,20 +334,72 @@ for (const unknown of unknownAnswers) {
 	});
 }
 
-test("a reason is stored and logged as text: control characters are blanked, and a missing reason reads as deferred", async (t) => {
+test("a reason is stored as text (control characters blanked); a proceed:false without a reason code is not a refusal, and the run starts", async (t) => {
 	const s = await setup();
 	t.after(() => s.close());
 	s.answers.set("r1", { status: 200, body: JSON.stringify({ proceed: false, reason: "line\nbreak" }) });
 	s.answers.set("r2", { status: 200, body: JSON.stringify({ proceed: false }) });
+	s.answers.set("r3", { status: 200, body: JSON.stringify({ proceed: false, reason: 42 }) });
 	await s.submit("r1");
 	await s.waitResult("r1");
-	await s.submit("r2");
-	await s.waitResult("r2");
 	assert.equal(s.resultOf("r1")?.reason, "line break");
-	assert.equal(s.resultOf("r2")?.reason, "deferred");
+	for (const tag of ["r2", "r3"]) {
+		await s.submit(tag);
+		await s.waitResult(tag);
+		assert.deepEqual(s.kinds(tag), ["preflight", "started", "result"], `${tag}: an answer without a reason code is not a refusal`);
+		assert.equal(s.resultOf(tag)?.ok, true, `${tag}: the run ran`);
+		assert.equal(s.resultOf(tag)?.notStarted, undefined, `${tag}: nothing was stopped`);
+	}
 });
 
 // --- Aborts and the lock during the wait ------------------------------------------------------
+
+test("the check carries the jobId, or null when the event has none", async (t) => {
+	const s = await setup();
+	t.after(() => s.close());
+	await s.submit("nojob", { noJobId: true });
+	await s.waitResult("nojob");
+	assert.deepEqual(s.events.find((e) => e.kind === "preflight" && e.tag === "nojob")?.body, { preflight: true, jobId: null });
+	assert.deepEqual(s.kinds("nojob"), ["preflight", "started", "result"]);
+});
+
+test("a gated run ends its log stream whether the answer or the process finishes first (proceed and stop)", { timeout: 20_000 }, async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awb-preflight-stream-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const { runHidden } = await import("../adapters/spawn-runner/shared.ts");
+	for (const decision of [{ proceed: true as const }, { proceed: false as const, reason: "qa_stop" }]) {
+		const logFile = path.join(dir, `run-${decision.proceed}.log`);
+		const stream = fs.createWriteStream(logFile, { flags: "a" });
+		await runHidden(["-p", "hi"], "claude", dir, "new", logFile, stream, undefined, undefined, undefined, async () => decision);
+		assert.equal(stream.writableEnded, true, `proceed=${decision.proceed}: the log stream was ended`);
+	}
+});
+
+test("the broker dies while the wrapper waits for its decision: the lock is released and the agent never runs", { timeout: 20_000 }, async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awb-preflight-death-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const sharedUrl = new URL("../adapters/spawn-runner/shared.ts", import.meta.url).href;
+	// A stand-in broker: one gated run whose check never answers. The test kills it while the wrapper waits.
+	const script = [
+		'const { runHidden } = await import(process.env.SHARED_URL);',
+		'const fs = await import("node:fs");',
+		'const log = process.env.HELPER_LOG;',
+		'await runHidden(["-p", "hi"], "claude", process.env.HELPER_CWD, "new", log, fs.createWriteStream(log, { flags: "a" }), undefined, undefined, undefined, () => new Promise(() => {}));',
+	].join("\n");
+	const broker = spawn(process.execPath, ["--input-type=module", "-e", script], {
+		env: { ...process.env, SHARED_URL: sharedUrl, HELPER_CWD: dir, HELPER_LOG: path.join(dir, "helper.log") },
+		stdio: "ignore",
+	});
+	t.after(() => {
+		if (broker.exitCode === null && broker.signalCode === null) broker.kill("SIGKILL");
+	});
+	const lock = lockFileFor(dir);
+	await waitFor(() => lockHeld(lock), "the wrapper to hold the workdir lock while it waits");
+	broker.kill("SIGKILL");
+	await waitFor(() => !lockHeld(lock), "the wrapper to release the lock once the broker is gone", 8000);
+	await sleep(300);
+	assert.equal(fs.existsSync(path.join(dir, "runs.log")), false, "the agent never ran");
+});
 
 test("abort during the wait: the workdir lock is held until then, no agent, no started, no result callback, the lock is then free", async (t) => {
 	const s = await setup();

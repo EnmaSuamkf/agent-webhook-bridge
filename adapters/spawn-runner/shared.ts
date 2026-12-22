@@ -295,7 +295,8 @@ export async function runHidden(
 		let notStarted: { reason: string } | undefined;
 		let closed = false;
 		// While a gated answer is pending the log stays open: a gated run's warm-up (cursor) writes into it.
-		let answering = false;
+		// Whichever comes last ends the log: the answer's cleanup if the child already closed, else the close handler.
+		let answerPending = false;
 
 		if (useFlock) {
 			const markerPipe = child.stdio[3] as unknown as { on(event: "data", listener: (chunk: Buffer) => void): unknown } | null;
@@ -305,7 +306,7 @@ export async function runHidden(
 				decisionPipe?.on("error", () => {});
 				const check = gate as PreflightGate;
 				const answer = async (): Promise<void> => {
-					answering = true;
+					answerPending = true;
 					try {
 						const decision = await check();
 						if (closed) return; // killed while the check was pending: nothing is left to start
@@ -318,12 +319,17 @@ export async function runHidden(
 						await onStarted?.();
 						if (!closed) decisionPipe?.end(`${GO}\n`);
 					} finally {
+						answerPending = false;
 						if (closed) logStream.end();
 					}
 				};
 				let answered = false;
+				// The marker is matched on everything read so far: a chunk boundary may split it.
+				let announced = "";
 				markerPipe?.on("data", (chunk: Buffer) => {
-					if (answered || !chunk.toString("utf8").includes(LOCKED_MARKER)) return;
+					if (answered) return;
+					announced += chunk.toString("utf8");
+					if (!announced.includes(LOCKED_MARKER)) return;
 					answered = true;
 					answer().catch(() => {
 						// The check itself failed (a bug, not an answer from the hub): fail closed, never leave the lock held.
@@ -374,7 +380,7 @@ export async function runHidden(
 		child.stderr?.pipe(logStream, { end: false });
 		child.on("close", (exitCode) => {
 			closed = true;
-			if (!answering) logStream.end();
+			if (!answerPending) logStream.end();
 			const stdout = Buffer.concat(stdoutChunks).toString("utf8");
 			const stderr = Buffer.concat(stderrChunks).toString("utf8");
 			resolve({ ok: exitCode === 0, mode, exitCode, logFile, stdout, stderr, ...(notStarted ? { notStarted } : {}) });

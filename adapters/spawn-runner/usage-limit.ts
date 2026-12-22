@@ -84,7 +84,8 @@ export function claudeResetsAt(text: string, now: Date): string | null {
 export function codexUsageLimit(stdout: string): { failure: UsageLimitFailure; sessionId?: string } | undefined {
 	let sessionId: string | undefined;
 	let completed = false;
-	const errors: Array<Record<string, unknown>> = [];
+	const turnErrors: Array<Record<string, unknown>> = []; // the terminal failures of turns
+	const streamErrors: Array<Record<string, unknown>> = []; // stream errors, which a turn can survive (retries)
 	for (const line of stdout.split("\n")) {
 		const trimmed = line.trim();
 		if (!trimmed) continue;
@@ -97,10 +98,13 @@ export function codexUsageLimit(stdout: string): { failure: UsageLimitFailure; s
 		if (!event) continue;
 		if (event.type === "thread.started" && typeof event.thread_id === "string") sessionId = event.thread_id;
 		if (event.type === "turn.completed") completed = true;
-		if (event.type === "turn.failed") errors.push(asRecord(event.error) ?? { message: event.error });
-		if (event.type === "error") errors.push(event);
+		if (event.type === "turn.failed") turnErrors.push(asRecord(event.error) ?? { message: event.error });
+		if (event.type === "error") streamErrors.push(event);
 	}
-	if (completed || !errors.some(isCodexUsageLimitError)) return undefined;
+	if (completed) return undefined;
+	// The last terminal failure decides. A stream error decides only when no turn failure was reported.
+	const terminal = turnErrors.length > 0 ? turnErrors[turnErrors.length - 1] : streamErrors[streamErrors.length - 1];
+	if (!terminal || !isCodexUsageLimitError(terminal)) return undefined;
 	// codex's `try again at <time>` carries neither a zone nor, in every case, a date: resetsAt stays null.
 	return { failure: { kind: "usage_limit", resetsAt: null }, ...(sessionId ? { sessionId } : {}) };
 }

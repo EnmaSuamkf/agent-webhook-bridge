@@ -1,6 +1,7 @@
 import * as os from "node:os";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { finished } from "node:stream/promises";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
@@ -79,8 +80,11 @@ export async function runCodex(
 		}
 	}
 	if (!result.ok) {
-		// B2: a failed turn that the usage limit stopped, from the JSONL events only.
-		const limit = codexUsageLimit(raw);
+		// B2: a failed turn that the usage limit stopped, from the JSONL events only. The captured stdout is capped
+		// and keeps only its head, so a long turn's last events are missing from it: the whole log is read instead,
+		// once the log stream has flushed (runHidden ends it when the process closes).
+		await finished(stream).catch(() => undefined);
+		const limit = codexUsageLimit(fs.readFileSync(file, "utf8"));
 		if (limit) {
 			result.failure = limit.failure;
 			if (limit.sessionId) result.sessionId = limit.sessionId;

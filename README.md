@@ -464,7 +464,8 @@ this to `preflightUrl`:
   {"ok":false,"notStarted":true,"reason":"<code>","exitCode":null,"mode":"new","logFile":"…"}
   ```
   The next run queued on the same workdir goes on. `reason` is trimmed, control characters
-  become spaces, and it is cut to 200 characters. Without one it reads `deferred`.
+  become spaces, and it is cut to 200 characters. A `proceed: false` answer without a non-empty
+  `reason` string is not a refusal: it starts the run, like any other unknown answer.
 - **Run:** any other answer starts the run as it always has: `{"proceed":true}`, any other
   body, a non-200 status, invalid JSON, a refused connection, or no answer within 20 seconds.
   An unknown answer is never a reason to stop a run.

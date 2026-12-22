@@ -204,16 +204,19 @@ async function postStarted(url: URL, hook: string, log: Logger): Promise<void> {
 
 const PROCEED: PreflightDecision = { proceed: true };
 
-/** The `reason` of a "do not proceed" answer, trimmed and made safe to store and log; `deferred` when it carries none. */
-function reasonFrom(raw: unknown): string {
-	if (typeof raw !== "string") return "deferred";
+/**
+ * The `reason` of a "do not proceed" answer, trimmed and made safe to store and log. Undefined when the answer carries no
+ * usable reason code: such an answer is not a refusal, so the run starts (B1: an unknown answer is never a stop).
+ */
+function reasonFrom(raw: unknown): string | undefined {
+	if (typeof raw !== "string") return undefined;
 	const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, REASON_MAX_CHARS);
-	return cleaned || "deferred";
+	return cleaned || undefined;
 }
 
 /**
- * Asks the caller's `preflightUrl` whether this run may start (B1). Only an
- * explicit `{ "proceed": false }` with status 200 stops it. Everything else
+ * Asks the caller's `preflightUrl` whether this run may start (B1). Only
+ * `{ "proceed": false, "reason": "<code>" }` with status 200 stops it. Everything else
  * starts the run: a non-200 status, an answer that is not JSON or not
  * recognised, a refused connection and a timeout. A run cancelled by its abort
  * id while waiting is stopped, never started.
@@ -242,9 +245,10 @@ async function askPreflight(
 		}
 		const answer = JSON.parse(text) as unknown;
 		if (typeof answer === "object" && answer !== null) {
-			const { proceed, reason } = answer as { proceed?: unknown; reason?: unknown };
+			const { proceed, reason: rawReason } = answer as { proceed?: unknown; reason?: unknown };
 			if (proceed === true) return PROCEED;
-			if (proceed === false) return { proceed: false, reason: reasonFrom(reason) };
+			const reason = proceed === false ? reasonFrom(rawReason) : undefined;
+			if (reason !== undefined) return { proceed: false, reason };
 		}
 		log(`'${name}': preflight answer not recognised, starting the run`, "warning");
 		return PROCEED;
