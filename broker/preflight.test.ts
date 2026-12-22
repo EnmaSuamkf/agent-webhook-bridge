@@ -54,7 +54,7 @@ fs.writeFileSync(
 
 const { createServer } = await import("./server.ts");
 const { dispatch, callbackPayload, preflightLimits } = await import("./dispatch.ts");
-const { renderPrompt, lockFileFor } = await import("../adapters/spawn-runner/shared.ts");
+const { renderPrompt, lockFileFor, runHidden } = await import("../adapters/spawn-runner/shared.ts");
 
 const SECRET = "test-secret";
 const HOOK = "h";
@@ -373,6 +373,69 @@ test("a gated run ends its log stream whether the answer or the process finishes
 		await runHidden(["-p", "hi"], "claude", dir, "new", logFile, stream, undefined, undefined, undefined, async () => decision);
 		assert.equal(stream.writableEnded, true, `proceed=${decision.proceed}: the log stream was ended`);
 	}
+});
+
+test("a lock marker split across two reads still starts the run (the marker is matched on everything read so far)", { timeout: 20_000 }, async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awb-preflight-split-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	// The wrapper runs `bash -c <script> bash <binary> <args>`. A `bash` shim, first on PATH for this run only, writes the
+	// lock marker in two pieces with a pause between them, then runs the real bash on the same script with its own marker
+	// echo removed. So the only marker the broker sees is the split one.
+	const realBash = spawnSync("sh", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+	const shimDir = path.join(dir, "shim");
+	fs.mkdirSync(shimDir);
+	fs.writeFileSync(
+		path.join(shimDir, "bash"),
+		[
+			"#!/bin/sh",
+			"printf 'AWB_LOC' >&3",
+			"sleep 0.3",
+			"printf 'KED\\n' >&3",
+			'echo split > "$SPLIT_MARK"',
+			"script=$2",
+			"shift 2",
+			`exec ${realBash} -c "$(printf '%s' "$script" | sed 's/echo AWB_LOCKED >&3 2>\\/dev\\/null; //')" "$@"`,
+			"",
+		].join("\n"),
+		{ mode: 0o755 },
+	);
+	const logFile = path.join(dir, "run.log");
+	const stream = fs.createWriteStream(logFile, { flags: "a" });
+	let pid = 0;
+	let asked = 0;
+	// If the run never answers (the regression), its process group is stopped so no process outlives the test.
+	t.after(() => {
+		if (pid) {
+			try {
+				process.kill(-pid, "SIGKILL");
+			} catch {
+				// already gone
+			}
+		}
+	});
+	const run = runHidden(
+		["-p", "hi"],
+		"claude",
+		dir,
+		"new",
+		logFile,
+		stream,
+		(p) => {
+			pid = p;
+		},
+		undefined,
+		{ PATH: `${shimDir}:${process.env.PATH}`, SPLIT_MARK: path.join(dir, "split.txt") },
+		async () => {
+			asked++;
+			return { proceed: true as const };
+		},
+	);
+	const outcome = await Promise.race([run, sleep(8000).then(() => "timed out" as const)]);
+	assert.notEqual(outcome, "timed out", "the split marker was answered (a per-chunk match never answers it)");
+	assert.equal(fs.existsSync(path.join(dir, "split.txt")), true, "the marker really was split across two writes");
+	assert.equal(asked, 1, "the check was asked once");
+	assert.equal((outcome as { ok: boolean }).ok, true, "the run finished");
+	assert.equal(fs.existsSync(path.join(dir, "runs.log")), true, "the agent ran");
 });
 
 test("the broker dies while the wrapper waits for its decision: the lock is released and the agent never runs", { timeout: 20_000 }, async (t) => {
