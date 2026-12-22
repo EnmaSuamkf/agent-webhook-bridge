@@ -84,6 +84,15 @@ const fixture = (name) => join(fixtures, name)
 
 // --- Small helpers ------------------------------------------------------------------------------
 
+/** The JSON body of a request, or the raw text when it is not JSON. */
+function parseJson(raw) {
+	try {
+		return JSON.parse(raw)
+	} catch {
+		return { raw }
+	}
+}
+
 const check = (name, ok, detail = '') => ({ name, ok: Boolean(ok), detail: ok ? '' : String(detail) })
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -232,7 +241,7 @@ async function startHub() {
 			try {
 				const at = Date.now()
 				if (kind === 'preflight') {
-					hub.seen.push({ kind, tag, at })
+					hub.seen.push({ kind, tag, at, body: parseJson(raw) })
 					const answer = hub.answers.get(tag) ?? { status: 200, body: '{"proceed":true}' }
 					if (answer.hang) return // never answers: the broker's abort or its 20 s limit ends the request
 					if (answer.delayMs) await delay(answer.delayMs)
@@ -516,6 +525,7 @@ const CASES = [
 
 async function runCase(id, name, body) {
 	const began = Date.now()
+	const mark = hub.seen.length
 	let checks
 	try {
 		checks = await body()
@@ -525,7 +535,7 @@ async function runCase(id, name, body) {
 	const ok = checks.every((c) => c.ok)
 	const failing = checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`).join(' | ')
 	console.log(ok ? `PASS ${id} ${name}` : `FAIL ${id} ${name} -- ${failing}`)
-	cases.push({ id, name, status: ok ? 'PASS' : 'FAIL', ms: Date.now() - began, checks })
+	cases.push({ id, name, status: ok ? 'PASS' : 'FAIL', ms: Date.now() - began, checks, events: hub.seen.slice(mark).map(({ kind, tag, body }) => (body === undefined ? { kind, tag } : { kind, tag, body })) })
 }
 
 // --- Stop everything this script started, then clean up ------------------------------------------
@@ -575,7 +585,7 @@ async function main() {
 		qaStackChecked: Boolean(process.env.QA_AWB_URL),
 		bridge: relative(here, bridge) || '.',
 		generatedAt: new Date().toISOString(),
-		cases: cases.map(({ id, name, status, ms, checks }) => ({ id, name, status, ms, checks })),
+		cases: cases.map(({ id, name, status, ms, checks, events }) => ({ id, name, status, ms, checks, events })),
 	}
 	writeFileSync(join(here, 'results.json'), JSON.stringify(report, null, 2) + '\n')
 	rmSync(tmp, { recursive: true, force: true })

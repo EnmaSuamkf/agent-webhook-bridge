@@ -3,15 +3,15 @@
   "passed": 8,
   "failed": 0,
   "leftoverProcesses": 0,
-  "qaStackChecked": false,
+  "qaStackChecked": true,
   "bridge": "../..",
-  "generatedAt": "2026-12-22T13:37:31.805Z",
+  "generatedAt": "2026-12-22T14:12:50.628Z",
   "cases": [
     {
       "id": "C1",
       "name": "proceed: the agent runs once, after the check and before started",
       "status": "PASS",
-      "ms": 66,
+      "ms": 162,
       "checks": [
         {
           "name": "order: preflight, started, result",
@@ -28,13 +28,38 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c1",
+          "body": {
+            "preflight": true,
+            "jobId": "c1"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c1"
+        },
+        {
+          "kind": "result",
+          "tag": "c1",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        }
       ]
     },
     {
       "id": "C2",
       "name": "deferred: proceed:false never runs the agent; notStarted with the reason; the next queued run starts",
       "status": "PASS",
-      "ms": 37,
+      "ms": 78,
       "checks": [
         {
           "name": "deferred: preflight then result only, no started callback",
@@ -56,13 +81,58 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c2-deferred",
+          "body": {
+            "preflight": true,
+            "jobId": "c2-deferred"
+          }
+        },
+        {
+          "kind": "result",
+          "tag": "c2-deferred",
+          "body": {
+            "ok": false,
+            "notStarted": true,
+            "reason": "qa_deferred",
+            "exitCode": null,
+            "mode": "new",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948747048.log"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c2-next",
+          "body": {
+            "preflight": true,
+            "jobId": "c2-next"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c2-next"
+        },
+        {
+          "kind": "result",
+          "tag": "c2-next",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        }
       ]
     },
     {
       "id": "C3",
       "name": "queued: the check waits for the workdir lock, behind an earlier run and behind an outside flock",
       "status": "PASS",
-      "ms": 2318,
+      "ms": 2322,
       "checks": [
         {
           "name": "queued run: its check comes after the earlier run finished",
@@ -84,13 +154,84 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c3-slow",
+          "body": {
+            "preflight": true,
+            "jobId": "c3-slow"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c3-slow"
+        },
+        {
+          "kind": "result",
+          "tag": "c3-slow",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c3-second",
+          "body": {
+            "preflight": true,
+            "jobId": "c3-second"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c3-second"
+        },
+        {
+          "kind": "result",
+          "tag": "c3-second",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c3-outside",
+          "body": {
+            "preflight": true,
+            "jobId": "c3-outside"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c3-outside"
+        },
+        {
+          "kind": "result",
+          "tag": "c3-outside",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        }
       ]
     },
     {
       "id": "C4",
       "name": "unknown answers start the run: 500, invalid JSON, unknown value, refused, timeout",
       "status": "PASS",
-      "ms": 20152,
+      "ms": 20164,
       "checks": [
         {
           "name": "a 500 status: the run starts and finishes",
@@ -117,13 +258,122 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c4-0",
+          "body": {
+            "preflight": true,
+            "jobId": "c4-0"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c4-0"
+        },
+        {
+          "kind": "result",
+          "tag": "c4-0",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c4-1",
+          "body": {
+            "preflight": true,
+            "jobId": "c4-1"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c4-1"
+        },
+        {
+          "kind": "result",
+          "tag": "c4-1",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c4-2",
+          "body": {
+            "preflight": true,
+            "jobId": "c4-2"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c4-2"
+        },
+        {
+          "kind": "result",
+          "tag": "c4-2",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c4-3"
+        },
+        {
+          "kind": "result",
+          "tag": "c4-3",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c4-4",
+          "body": {
+            "preflight": true,
+            "jobId": "c4-4"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c4-4"
+        },
+        {
+          "kind": "result",
+          "tag": "c4-4",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        }
       ]
     },
     {
       "id": "C5",
       "name": "abort during the check: no agent, no result callback, the lock is free",
       "status": "PASS",
-      "ms": 568,
+      "ms": 581,
       "checks": [
         {
           "name": "the lock was held while the check was pending",
@@ -155,13 +405,46 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c5-held",
+          "body": {
+            "preflight": true,
+            "jobId": "c5-held"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c5-next",
+          "body": {
+            "preflight": true,
+            "jobId": "c5-next"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c5-next"
+        },
+        {
+          "kind": "result",
+          "tag": "c5-next",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        }
       ]
     },
     {
       "id": "C6",
       "name": "usage limit: claude and codex report failure.kind usage_limit; copilot reports no failure",
       "status": "PASS",
-      "ms": 126,
+      "ms": 129,
       "checks": [
         {
           "name": "claude: failure.kind is usage_limit",
@@ -213,13 +496,95 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c6-claude",
+          "body": {
+            "preflight": true,
+            "jobId": "c6-claude"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c6-claude"
+        },
+        {
+          "kind": "result",
+          "tag": "c6-claude",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "error": "rate_limit",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770187.log",
+            "result": "You've hit your session limit · resets 5:40pm (Europe/Madrid)",
+            "session_id": "qa-claude-session-1",
+            "failure": {
+              "kind": "usage_limit",
+              "resetsAt": "2026-12-22T16:40:00.000Z"
+            }
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c6-codex",
+          "body": {
+            "preflight": true,
+            "jobId": "c6-codex"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c6-codex"
+        },
+        {
+          "kind": "result",
+          "tag": "c6-codex",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770257.log",
+            "result": "{\"type\":\"thread.started\",\"thread_id\":\"qa-codex-thread-1\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"You’ve hit your usage limit. Upgrade to Pro (https://example.invalid/upgrade).\",\"codex_error_info\":\"usage_limit_exceeded\"}}\n",
+            "failure": {
+              "kind": "usage_limit",
+              "resetsAt": null
+            },
+            "session_id": "qa-codex-thread-1"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c6-copilot",
+          "body": {
+            "preflight": true,
+            "jobId": "c6-copilot"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c6-copilot"
+        },
+        {
+          "kind": "result",
+          "tag": "c6-copilot",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770288.log",
+            "result": "You have exceeded your premium request allowance.\n"
+          }
+        }
       ]
     },
     {
       "id": "C7",
       "name": "not a limit: transient 429, ordinary error, authentication error and success quoting a limit get no failure",
       "status": "PASS",
-      "ms": 118,
+      "ms": 117,
       "checks": [
         {
           "name": "a transient 429: no failure field",
@@ -241,13 +606,113 @@
           "ok": true,
           "detail": ""
         }
+      ],
+      "events": [
+        {
+          "kind": "preflight",
+          "tag": "c7-0",
+          "body": {
+            "preflight": true,
+            "jobId": "c7-0"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c7-0"
+        },
+        {
+          "kind": "result",
+          "tag": "c7-0",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "error": "rate_limit",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770316.log",
+            "result": "Server is temporarily limiting requests (not your usage limit)",
+            "session_id": "qa-claude-429"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c7-1",
+          "body": {
+            "preflight": true,
+            "jobId": "c7-1"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c7-1"
+        },
+        {
+          "kind": "result",
+          "tag": "c7-1",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "error": "invalid_request",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770346.log",
+            "result": "Prompt is too long for this model.",
+            "session_id": "qa-claude-ordinary"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c7-2",
+          "body": {
+            "preflight": true,
+            "jobId": "c7-2"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c7-2"
+        },
+        {
+          "kind": "result",
+          "tag": "c7-2",
+          "body": {
+            "ok": false,
+            "exitCode": 1,
+            "mode": "new",
+            "error": "authentication_failed",
+            "logFile": "/tmp/awb-qa-bridge-s6GI5B/awb/logs/qa-1797948770375.log",
+            "result": "Authentication failed for this request.",
+            "session_id": "qa-claude-auth"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c7-3",
+          "body": {
+            "preflight": true,
+            "jobId": "c7-3"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c7-3"
+        },
+        {
+          "kind": "result",
+          "tag": "c7-3",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "You've hit your session limit · resets 5:40pm (Europe/Madrid)",
+            "session_id": "qa-claude-success"
+          }
+        }
       ]
     },
     {
       "id": "C8",
       "name": "compatibility: no preflightUrl unchanged, URL kept out of the prompt, non-loopback refused, /health capabilities",
       "status": "PASS",
-      "ms": 91,
+      "ms": 96,
       "checks": [
         {
           "name": "no preflightUrl: no check, started then result, as before",
@@ -273,6 +738,66 @@
           "name": "/health lists the capabilities",
           "ok": true,
           "detail": ""
+        },
+        {
+          "name": "QA stack: /health lists the capabilities (QA_AWB_URL)",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "events": [
+        {
+          "kind": "started",
+          "tag": "c8-plain"
+        },
+        {
+          "kind": "result",
+          "tag": "c8-plain",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "preflight",
+          "tag": "c8-prompt",
+          "body": {
+            "preflight": true,
+            "jobId": "c8-prompt"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c8-prompt"
+        },
+        {
+          "kind": "result",
+          "tag": "c8-prompt",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
+        },
+        {
+          "kind": "started",
+          "tag": "c8-nonloop"
+        },
+        {
+          "kind": "result",
+          "tag": "c8-nonloop",
+          "body": {
+            "ok": true,
+            "exitCode": 0,
+            "mode": "new",
+            "result": "done",
+            "session_id": "qa-session-ok"
+          }
         }
       ]
     }
