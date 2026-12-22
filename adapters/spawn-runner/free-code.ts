@@ -45,7 +45,7 @@ import * as path from "node:path";
 import { bridgeDir, logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "free-code";
 
@@ -178,7 +178,13 @@ export function buildEnvelope(stdout: string, sessionFile: string): string {
 	return JSON.stringify({ result: extractResult(stdout), session_id: sessionFile });
 }
 
-export function runFreeCode(hook: HookConfig, event: WebhookEvent, onSpawn?: SpawnHook, onStarted?: StartedHook): Promise<RunResult> {
+export function runFreeCode(
+	hook: HookConfig,
+	event: WebhookEvent,
+	onSpawn?: SpawnHook,
+	onStarted?: StartedHook,
+	gate?: PreflightGate,
+): Promise<RunResult> {
 	const prompt = renderPrompt(hook, event);
 	const { file: sessionFile, mode } = sessionPath(event.hook, event.headers.sessionid);
 	// `text` in visible mode so the terminal shows a readable transcript
@@ -199,13 +205,13 @@ export function runFreeCode(hook: HookConfig, event: WebhookEvent, onSpawn?: Spa
 	// identically on the host and in the container, and resume keeps working.
 	const run = wrapForSandbox(BINARY, args, hook);
 
-	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env);
+	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env, gate);
 
 	// Hidden mode: Node owns the log file directly, so the header is written
 	// here up front (there's no terminal shell to print its own).
 	const logStream = fs.createWriteStream(logFile, { flags: "a" });
 	logStream.write(`${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`);
-	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env).then((result) => {
+	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, gate).then((result) => {
 		// Turn the NDJSON stream into the {result, session_id} envelope. If the
 		// spawn itself failed (no stdout at all), leave stdout unset so the
 		// callback falls back to {ok:false, exitCode, mode} exactly like claude.

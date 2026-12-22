@@ -19,11 +19,14 @@ This is phase 1 of the roadmap (see [`PLAN.md`](PLAN.md)): broker + spawn adapte
 - [New session vs. resuming (`sessionId`)](#new-session-vs-resuming-sessionid)
 - [Result callback (`callbackUrl`)](#result-callback-callbackurl)
 - [Started callback (`startedCallbackUrl`) and workdir serialization](#started-callback-startedcallbackurl-and-workdir-serialization)
+- [Pre-start check (`preflightUrl`) and `notStarted`](#pre-start-check-preflighturl-and-notstarted)
+- [Usage-limit failures (`failure`)](#usage-limit-failures-failure)
 - [Aborting an in-flight run (`jobId` + `POST /hook/<name>/abort`)](#aborting-an-in-flight-run-jobid--post-hooknameabort)
 - [Permissions in headless mode](#permissions-in-headless-mode)
 - [Visible mode](#visible-mode)
 - [Examples](#examples)
 - [Checking status](#checking-status)
+- [Capabilities (`GET /health`)](#capabilities-get-health)
 - [Security](#security)
 - [Current limitations](#current-limitations)
 - [free-code adapter](#free-code-adapter)
@@ -335,6 +338,8 @@ When the spawned run finishes, the broker POSTs the outcome to that URL as JSON:
   same as for inbound webhooks.
 - Visible mode (`--visible`) captures no stdout (the output goes to the terminal via `tee`), so
   its callbacks carry `ok`/`exitCode` but no `result` — use hidden mode for automation loops.
+- Two more fields can appear: `notStarted` when the [pre-start check](#pre-start-check-preflighturl-and-notstarted)
+  stopped the run, and `failure` for a [usage-limit failure](#usage-limit-failures-failure).
 
 ### Started callback (`startedCallbackUrl`) and workdir serialization
 
@@ -346,7 +351,9 @@ the first. Include a `startedCallbackUrl` (same loopback-only rules as
 the agent binary is `exec`'d. That's the true run start, not the `POST /hook`
 acceptance (which only means "queued"). An orchestrator that times out runs
 (e.g. the AgentMesh hub) uses this to start the clock fairly, so a run queued
-behind a long one isn't timed out while still waiting its turn.
+behind a long one isn't timed out while still waiting its turn. When the event carries a
+[`preflightUrl`](#pre-start-check-preflighturl-and-notstarted), the started callback comes after
+the check says proceed.
 
 The lock is held by the spawned process group itself (inherited file
 descriptor), so it **survives a broker restart**: an orphaned child from a
@@ -426,6 +433,90 @@ abortable by id — everything else is unaffected.
 > agent keeps going in its window (close the window to stop it). Docker-sandboxed
 > runs are fine: the group kill reaches the `docker run` client and the
 > container's init process forwards the signal.
+
+### Pre-start check (`preflightUrl`) and `notStarted`
+
+A run can be deferred before it starts, for example when the caller knows the account's quota
+is used up. Include a `preflightUrl` in the event body. It follows the same rules as
+`callbackUrl`: loopback only. A non-loopback URL is ignored with a warning, and the run then
+starts without the check.
+
+```bash
+curl -X POST http://127.0.0.1:8890/hook/mesh-worker \
+  -H "Content-Type: application/json" \
+  -H "X-Webhook-Secret: <secret>" \
+  -d '{"jobId":"job-001","input":"Summarize this…","callbackUrl":"http://127.0.0.1:9000/jobs/job-001/result","startedCallbackUrl":"http://127.0.0.1:9000/jobs/job-001/started","preflightUrl":"http://127.0.0.1:9000/jobs/job-001/preflight"}'
+```
+
+Once the run holds its workdir lock, and right before the agent binary runs, the broker POSTs
+this to `preflightUrl`:
+
+```json
+{"preflight":true,"jobId":"job-001"}
+```
+
+`jobId` is `null` when the event carries none. The answer decides what happens:
+
+- **Do not run:** `{"proceed":false,"reason":"<code>"}` with HTTP 200. The agent is never
+  executed, the workdir lock is released, no `started` callback is sent, and the result
+  callback is:
+  ```json
+  {"ok":false,"notStarted":true,"reason":"<code>","exitCode":null,"mode":"new","logFile":"…"}
+  ```
+  The next run queued on the same workdir goes on. `reason` is trimmed, control characters
+  become spaces, and it is cut to 200 characters. Without one it reads `deferred`.
+- **Run:** any other answer starts the run as it always has: `{"proceed":true}`, any other
+  body, a non-200 status, invalid JSON, a refused connection, or no answer within 20 seconds.
+  An unknown answer is never a reason to stop a run.
+- **Abort:** `POST /hook/<name>/abort` during the wait stops the run the way it stops a queued
+  one: no agent and no result callback.
+
+The check is asked after both locks are held: the in-memory queue for the workdir and the
+`flock`. A run that waited behind an orphan of a dead broker is therefore checked only after
+the orphan exits, and nothing else can take the workdir while the check is pending. The
+`started` callback is sent only after the check says proceed. Hidden mode is needed for the
+lock: a visible run is checked before its window opens. On a platform without `flock`, the
+check runs before anything is spawned, under the broker's own queue. Like `callbackUrl`,
+`startedCallbackUrl` and `jobId`, `preflightUrl` never reaches the prompt.
+
+### Usage-limit failures (`failure`)
+
+When a **failed** run was stopped by the provider's subscription usage limit, the result
+callback carries a `failure` object next to the usual fields. `session_id` is kept whenever
+the CLI reported one:
+
+```json
+{"ok":false,"exitCode":1,"mode":"new","error":"rate_limit","result":"You've hit your session limit · resets 5:40pm (Europe/Madrid)","session_id":"…","logFile":"…","failure":{"kind":"usage_limit","resetsAt":"2026-12-22T16:40:00.000Z"}}
+```
+
+- `resetsAt` is an ISO 8601 instant when the CLI gave an unambiguous time, and `null` otherwise.
+  Claude's "resets 5:40pm (Europe/Madrid)" becomes the next 5:40pm in that zone. It is `null`
+  when the zone is missing or unknown, when the wall-clock time does not exist or happens twice
+  (a daylight-saving change), or when there is no time.
+- It is detected from the CLI's own error output, never from the agent's text or tool output.
+  A successful run never has `failure`.
+- A transient 429, an ordinary error and an authentication error are not usage limits, and get
+  no `failure`. Visible-mode runs have no stdout, so they get none either.
+
+Which CLIs report `failure`:
+
+| `--runner` | Reports `failure.kind` | Detected from |
+| --- | --- | --- |
+| `claude` | yes | the `--output-format json` envelope of a failed run: `is_error: true`, `error: "rate_limit"`, `api_error_status: 429` and the "You've hit your session limit" text |
+| `codex` | yes (`resetsAt` is always `null`) | the `exec --json` stream: a failed turn whose error has `codex_error_info: "usage_limit_exceeded"`, or the text "You’ve hit your usage limit" |
+| `copilot` | **not detected yet** | — |
+| `free-code`, `cursor` | not detected | — |
+
+**GitHub Copilot CLI is not detected yet.** A Copilot run that hit its quota carries no
+`failure`, and its other fields are unchanged. No source available when this was written
+confirms the text or structure the Copilot CLI prints for a subscription limit: the installed
+binary does not expose its messages in readable form, and the public documentation describes
+the quota but not the error output. Detection will be added once a real output is confirmed.
+
+Two limits of the detectors. The Claude case assumes a failed run exits non-zero, so if Claude
+exited 0 on a limit error no `failure` would be reported. The codex error layout is not
+confirmed against a captured run, so both an object with `message` and a plain string are
+accepted.
 
 ## Permissions in headless mode
 
@@ -596,6 +687,18 @@ awb events           # most recent events received and their status (pending/del
 awb events ci-failures
 ```
 
+### Capabilities (`GET /health`)
+
+`GET /health` answers with the hooks and the features this broker supports:
+
+```json
+{"ok":true,"hooks":["mesh-worker"],"capabilities":["preflight","failure_kind"]}
+```
+
+`preflight` means the `preflightUrl` check and the `notStarted` result are supported;
+`failure_kind` means the `failure` field is. A caller that needs either should check for it,
+and should treat a bridge whose `/health` has no `capabilities` field as having neither.
+
 ## Security
 
 - The server only listens on `127.0.0.1` — not exposed on the network by default.
@@ -614,7 +717,9 @@ This is phase 1 of the roadmap (see [`PLAN.md`](PLAN.md)): broker + spawn adapte
 - `queue` mode persists events in SQLite, but there's no MCP adapter yet (`poll_events`/
   `wait_for_event`) to read them from a session — that's phase 2.
 - Aborting a `--visible` run is best-effort (see [Aborting an in-flight run](#aborting-an-in-flight-run-jobid--post-hooknameabort)).
-- Codex CLI isn't supported yet in the spawn adapter — Claude Code, free-code, Cursor and GitHub Copilot CLI are.
+- The spawn adapters are Claude Code, Codex, free-code, Cursor and GitHub Copilot CLI.
+- Usage-limit failures (`failure`) are detected for Claude Code and Codex only. A Copilot run that
+  hit its quota reports no `failure` yet (see [Usage-limit failures](#usage-limit-failures-failure)).
 - There's no `systemd`/`launchd` unit or installer: `awb start` runs in the foreground and you
   have to supervise it yourself (or with `pm2`, `tmux`, etc.) if you want it to survive a reboot.
 

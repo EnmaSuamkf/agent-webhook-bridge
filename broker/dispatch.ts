@@ -1,7 +1,7 @@
 /**
  * Routes a verified webhook event to its configured consumers and records
  * delivery state in SQLite. `spawn:*` runs (every spawn adapter: claude,
- * free-code, cursor, copilot) are serialized per working directory (PLAN.md
+ * free-code, cursor, copilot, codex) are serialized per working directory (PLAN.md
  * section 8 risk: "no pisar" two agent runs on the same repo) so two events
  * never spawn concurrent agent sessions on one workdir.
  *
@@ -11,14 +11,22 @@
  * are accepted for now — anything else would let a caller use the broker as
  * a proxy to arbitrary hosts. The callback is best-effort: the log file and
  * SQLite remain the source of truth if it fails.
+ *
+ * Pre-start check (B1): if the event body carries a `preflightUrl` (loopback
+ * only, like `callbackUrl`), the run asks it once it holds its workdir lock and
+ * before the agent binary is executed: `{ "preflight": true, "jobId": … }`. A
+ * `{ "proceed": false, "reason": "<code>" }` answer stops the run without
+ * executing the agent or sending `started`; the result callback then carries
+ * `{ ok: false, notStarted: true, reason }`. Any other answer, a non-200 status,
+ * a network error or a timeout starts the run as usual: an unknown answer is
+ * never a reason to stop.
  */
 import { runClaude } from "../adapters/spawn-runner/claude.ts";
 import { runCodex } from "../adapters/spawn-runner/codex.ts";
 import { runCopilot } from "../adapters/spawn-runner/copilot.ts";
 import { runCursor } from "../adapters/spawn-runner/cursor.ts";
 import { runFreeCode } from "../adapters/spawn-runner/free-code.ts";
-import type { RunResult } from "../adapters/spawn-runner/shared.ts";
-import type { SpawnHook, StartedHook } from "../adapters/spawn-runner/shared.ts";
+import type { PreflightDecision, PreflightGate, RunResult, SpawnHook, StartedHook } from "../adapters/spawn-runner/shared.ts";
 import type { HookConfig } from "./config.ts";
 import { insertEvent, markDelivered, markFailed, registerRun, unregisterRun } from "./db.ts";
 import type { WebhookEvent } from "./types.ts";
@@ -27,6 +35,15 @@ export type Logger = (message: string, type?: "info" | "warning" | "error") => v
 
 const CALLBACK_TIMEOUT_MS = 10_000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * How long the pre-start check may take before the run starts anyway (B1). Also
+ * the test seam: the tests shorten it instead of waiting out the real 20 s.
+ */
+export const preflightLimits = { timeoutMs: 20_000 };
+
+/** Longest `reason` kept from a check answer; it is stored and logged, so it stays short. */
+const REASON_MAX_CHARS = 200;
 
 function loopbackUrlFrom(event: WebhookEvent, field: string, log: Logger): URL | null {
 	if (typeof event.body !== "object" || event.body === null) return null;
@@ -106,22 +123,34 @@ function errorText(run: RunResult): string | undefined {
  * `exit 1`, which is the least diagnosable thing a failure can say. `logFile`
  * rides along on a failure too, so the caller can point at the full output.
  *
+ * A run the pre-start check stopped (B1) is `{ ok: false, notStarted: true,
+ * reason }`: no agent ran, so there is no exit code and no `result`.
+ *
  * Exported for the tests: this shape is the contract between the broker and
  * every async caller, and "does a failure carry its error text" is exactly the
  * kind of thing that silently regresses.
  */
 export function callbackPayload(run: RunResult): Record<string, unknown> {
+	if (run.notStarted) {
+		return { ok: false, notStarted: true, reason: run.notStarted.reason, exitCode: null, mode: run.mode, logFile: run.logFile };
+	}
 	const payload: Record<string, unknown> = { ok: run.ok, exitCode: run.exitCode, mode: run.mode };
 	const error = errorText(run);
 	if (error !== undefined) payload.error = error;
 	if (!run.ok) payload.logFile = run.logFile;
-	if (!run.stdout) return payload;
-	try {
-		const parsed = JSON.parse(run.stdout) as Record<string, unknown>;
-		payload.result = parsed.result;
-		payload.session_id = parsed.session_id;
-	} catch {
-		payload.result = run.stdout;
+	if (run.stdout) {
+		try {
+			const parsed = JSON.parse(run.stdout) as Record<string, unknown>;
+			payload.result = parsed.result;
+			payload.session_id = parsed.session_id;
+		} catch {
+			payload.result = run.stdout;
+		}
+	}
+	// B2: a usage-limit failure is reported in `failure`, and keeps the session the CLI reported.
+	if (run.failure && !run.ok) {
+		payload.failure = { kind: run.failure.kind, resetsAt: run.failure.resetsAt };
+		if (payload.session_id === undefined && run.sessionId !== undefined) payload.session_id = run.sessionId;
 	}
 	return payload;
 }
@@ -173,6 +202,59 @@ async function postStarted(url: URL, hook: string, log: Logger): Promise<void> {
 	}
 }
 
+const PROCEED: PreflightDecision = { proceed: true };
+
+/** The `reason` of a "do not proceed" answer, trimmed and made safe to store and log; `deferred` when it carries none. */
+function reasonFrom(raw: unknown): string {
+	if (typeof raw !== "string") return "deferred";
+	const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, REASON_MAX_CHARS);
+	return cleaned || "deferred";
+}
+
+/**
+ * Asks the caller's `preflightUrl` whether this run may start (B1). Only an
+ * explicit `{ "proceed": false }` with status 200 stops it. Everything else
+ * starts the run: a non-200 status, an answer that is not JSON or not
+ * recognised, a refused connection and a timeout. A run cancelled by its abort
+ * id while waiting is stopped, never started.
+ */
+async function askPreflight(
+	name: string,
+	url: URL,
+	jobId: string | null,
+	cancel: AbortSignal | undefined,
+	log: Logger,
+): Promise<PreflightDecision> {
+	if (cancel?.aborted) return { proceed: false, reason: "cancelled" };
+	const timeout = AbortSignal.timeout(preflightLimits.timeoutMs);
+	try {
+		const res = await fetch(url, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ preflight: true, jobId }),
+			redirect: "error",
+			signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout,
+		});
+		const text = await res.text();
+		if (res.status !== 200) {
+			log(`'${name}': preflight got ${res.status}, starting the run`, "warning");
+			return PROCEED;
+		}
+		const answer = JSON.parse(text) as unknown;
+		if (typeof answer === "object" && answer !== null) {
+			const { proceed, reason } = answer as { proceed?: unknown; reason?: unknown };
+			if (proceed === true) return PROCEED;
+			if (proceed === false) return { proceed: false, reason: reasonFrom(reason) };
+		}
+		log(`'${name}': preflight answer not recognised, starting the run`, "warning");
+		return PROCEED;
+	} catch (err) {
+		if (cancel?.aborted) return { proceed: false, reason: "cancelled" };
+		log(`'${name}': preflight failed (${String(err)}), starting the run`, "warning");
+		return PROCEED;
+	}
+}
+
 const workdirChains = new Map<string, Promise<void>>();
 
 /**
@@ -189,6 +271,14 @@ const workdirChains = new Map<string, Promise<void>>();
 interface JobEntry {
 	cancelled: boolean;
 	started: boolean;
+	/**
+	 * True while the job waits for its pre-start check (B1). It has a live
+	 * process (holding the workdir lock) but has not been started, so an abort
+	 * treats it like a queued job: flagged, no agent, no callback.
+	 */
+	awaitingPreflight: boolean;
+	/** Aborted when the job is cancelled, so a pending check stops waiting. */
+	cancel: AbortController;
 }
 
 const jobEntries = new Map<string, Set<JobEntry>>();
@@ -198,7 +288,7 @@ function entryKey(hook: string, jobId: string): string {
 }
 
 function addJobEntry(hook: string, jobId: string): JobEntry {
-	const entry: JobEntry = { cancelled: false, started: false };
+	const entry: JobEntry = { cancelled: false, started: false, awaitingPreflight: false, cancel: new AbortController() };
 	const key = entryKey(hook, jobId);
 	const set = jobEntries.get(key) ?? new Set<JobEntry>();
 	set.add(entry);
@@ -216,19 +306,21 @@ function removeJobEntry(hook: string, jobId: string, entry: JobEntry): void {
 
 /**
  * Flags every job currently registered for (hook, jobId) that has not spawned
- * yet and returns how many it flagged. Those jobs will never spawn (or, if the
- * abort lands mid-spawn, are killed right after `onSpawn`). Jobs that already
- * spawned are left alone: their process group is `killRun`'s business, and
- * flagging them would wrongly suppress the callback of a run that was merely
- * killed. Returns 0 when nothing is waiting.
+ * yet, or is waiting for its pre-start check, and returns how many it flagged.
+ * Those jobs will never spawn (or, if the abort lands mid-spawn, are killed
+ * right after `onSpawn`). Jobs that already spawned and started are left alone:
+ * their process group is `killRun`'s business, and flagging them would wrongly
+ * suppress the callback of a run that was merely killed. Returns 0 when nothing
+ * is waiting.
  */
 export function cancelQueuedJobs(hook: string, jobId: string): number {
 	const set = jobEntries.get(entryKey(hook, jobId));
 	if (!set) return 0;
 	let flagged = 0;
 	for (const entry of set) {
-		if (entry.cancelled || entry.started) continue;
+		if (entry.cancelled || (entry.started && !entry.awaitingPreflight)) continue;
 		entry.cancelled = true;
+		entry.cancel.abort();
 		flagged++;
 	}
 	return flagged;
@@ -262,8 +354,20 @@ function runExclusive(key: string, task: () => Promise<void>): void {
 	});
 }
 
+/**
+ * One spawn adapter: runs the agent, reports its pid and its start, and asks
+ * `gate` (B1) once it holds the workdir lock, before the agent binary runs.
+ */
+export type SpawnRunner = (
+	hook: HookConfig,
+	event: WebhookEvent,
+	onSpawn?: SpawnHook,
+	onStarted?: StartedHook,
+	gate?: PreflightGate,
+) => Promise<RunResult>;
+
 /** Spawn consumers: `spawn:<tag>` -> the adapter that runs it. Adding a runner is one line. */
-const SPAWN_RUNNERS: Record<string, { tag: string; run: typeof runClaude }> = {
+const SPAWN_RUNNERS: Record<string, { tag: string; run: SpawnRunner }> = {
 	"spawn:claude": { tag: "claude", run: runClaude },
 	"spawn:free-code": { tag: "free-code", run: runFreeCode },
 	"spawn:cursor": { tag: "cursor", run: runCursor },
@@ -281,7 +385,7 @@ export function dispatch(
 	hook: HookConfig,
 	event: WebhookEvent,
 	log: Logger,
-	runners: Record<string, { tag: string; run: typeof runClaude }> = SPAWN_RUNNERS,
+	runners: Record<string, { tag: string; run: SpawnRunner }> = SPAWN_RUNNERS,
 ): void {
 	for (const consumer of hook.consumers) {
 		const id = insertEvent(event, consumer);
@@ -291,6 +395,7 @@ export function dispatch(
 			const key = hook.workdir ?? "default";
 			const callbackUrl = loopbackUrlFrom(event, "callbackUrl", log);
 			const startedUrl = loopbackUrlFrom(event, "startedCallbackUrl", log);
+			const preflightUrl = loopbackUrlFrom(event, "preflightUrl", log);
 			const jobId = jobIdFrom(event);
 			const { run: runner, tag } = spawnRunner;
 			// Register the spawned process group leader so an external abort
@@ -308,11 +413,24 @@ export function dispatch(
 					killSpawnedGroup(pid);
 				}
 			};
-			// Fire the `started` callback at the true run start (after the workdir
-			// lock is acquired), so the hub can begin the step's timeout then.
+			// Fire the `started` callback at the true run start (after the
+			// workdir lock is acquired, and after the pre-start check when there is one),
+			// so the hub can begin the step's timeout then.
 			const onStarted: StartedHook = () => {
-				if (startedUrl) void postStarted(startedUrl, name, log);
+				if (startedUrl) return postStarted(startedUrl, name, log);
 			};
+			// B1: the pre-start check. Asked by the runner once the run holds its
+			// workdir lock; the job is flagged while it waits, so an abort stops it.
+			const gate: PreflightGate | undefined = preflightUrl
+				? async () => {
+						if (entry) entry.awaitingPreflight = true;
+						try {
+							return await askPreflight(name, preflightUrl, jobId, entry?.cancel.signal, log);
+						} finally {
+							if (entry) entry.awaitingPreflight = false;
+						}
+					}
+				: undefined;
 			runExclusive(key, async () => {
 				try {
 					if (entry?.cancelled) {
@@ -320,11 +438,18 @@ export function dispatch(
 						log(`'${name}' -> ${tag} job ${jobId} cancelled while queued, not spawned`, "warning");
 						return;
 					}
-					const result = await runner(hook, event, onSpawn, onStarted);
+					const result = await runner(hook, event, onSpawn, onStarted, gate);
 					if (entry?.cancelled) {
-						// Aborted mid-spawn: the hub already moved on, so no callback.
+						// Aborted mid-spawn (or while the check was pending): the hub already moved on, so no callback.
 						markFailed(id, "cancelled");
 						log(`'${name}' -> ${tag} job ${jobId} cancelled, no callback posted`, "warning");
+						return;
+					}
+					if (result.notStarted) {
+						// The pre-start check said not to proceed: no agent ran, the lock is released, the next run goes on.
+						markFailed(id, `not started: ${result.notStarted.reason}`);
+						log(`'${name}' -> ${tag} (${result.mode}) not started, pre-start check answered '${result.notStarted.reason}'`, "warning");
+						if (callbackUrl) await postCallback(callbackUrl, callbackPayload(result), name, log);
 						return;
 					}
 					if (result.ok) {

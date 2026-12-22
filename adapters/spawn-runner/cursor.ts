@@ -37,7 +37,7 @@ import * as path from "node:path";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "agent";
 
@@ -159,6 +159,7 @@ export async function runCursor(
 	event: WebhookEvent,
 	onSpawn?: SpawnHook,
 	onStarted?: StartedHook,
+	gate?: PreflightGate,
 ): Promise<RunResult> {
 	const prompt = renderPrompt(hook, event);
 	const sessionId = event.headers.sessionid;
@@ -172,15 +173,11 @@ export async function runCursor(
 
 	const run = wrapForSandbox(BINARY, args, hook);
 
-	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env);
+	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env, gate);
 
 	const logStream = fs.createWriteStream(logFile, { flags: "a" });
-	// Warm-up runs before `runHidden`, which is what fires `onStarted` — so the
-	// hub step stays `queued` until MCPs have had a chance to connect.
-	if (mode === "new") await warmupMcps(hook, cwd, logStream);
-
-	logStream.write(`${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`);
-	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env).then((result) => {
+	const header = `${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`;
+	const finish = (result: RunResult): RunResult => {
 		if (result.stdout !== undefined) {
 			try {
 				result.stdout = buildEnvelope(result.stdout);
@@ -189,5 +186,22 @@ export async function runCursor(
 			}
 		}
 		return result;
-	});
+	};
+	if (gate) {
+		// Gated (B1): the warm-up also executes the agent CLI, so it waits for the
+		// check. It runs under the workdir lock, after the check says proceed and
+		// before `started` — the same order as an ungated run.
+		logStream.write(header);
+		return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, async () => {
+			const decision = await gate();
+			if (decision.proceed && mode === "new") await warmupMcps(hook, cwd, logStream);
+			return decision;
+		}).then(finish);
+	}
+	// Warm-up runs before `runHidden`, which is what fires `onStarted` — so the
+	// hub step stays `queued` until MCPs have had a chance to connect.
+	if (mode === "new") await warmupMcps(hook, cwd, logStream);
+
+	logStream.write(header);
+	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env).then(finish);
 }

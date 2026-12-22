@@ -1,0 +1,280 @@
+{
+  "planned": 8,
+  "passed": 8,
+  "failed": 0,
+  "leftoverProcesses": 0,
+  "qaStackChecked": false,
+  "bridge": "../..",
+  "generatedAt": "2026-12-22T13:37:31.805Z",
+  "cases": [
+    {
+      "id": "C1",
+      "name": "proceed: the agent runs once, after the check and before started",
+      "status": "PASS",
+      "ms": 66,
+      "checks": [
+        {
+          "name": "order: preflight, started, result",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "the agent ran once",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "ok, with the envelope result",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "deferred: proceed:false never runs the agent; notStarted with the reason; the next queued run starts",
+      "status": "PASS",
+      "ms": 37,
+      "checks": [
+        {
+          "name": "deferred: preflight then result only, no started callback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "deferred: ok false, notStarted true, the reason",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "deferred: the agent never ran for it",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "the next queued run started and finished",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "queued: the check waits for the workdir lock, behind an earlier run and behind an outside flock",
+      "status": "PASS",
+      "ms": 2318,
+      "checks": [
+        {
+          "name": "queued run: its check comes after the earlier run finished",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "outside flock: no check while the holder keeps the lock",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "outside flock: the check comes after the holder lets go",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "outside flock: the run then finished",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "name": "unknown answers start the run: 500, invalid JSON, unknown value, refused, timeout",
+      "status": "PASS",
+      "ms": 20152,
+      "checks": [
+        {
+          "name": "a 500 status: the run starts and finishes",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an invalid JSON body: the run starts and finishes",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an unrecognised proceed value: the run starts and finishes",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "a refused connection: the run starts and finishes",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no answer within the 20 s limit: the run starts and finishes",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "name": "abort during the check: no agent, no result callback, the lock is free",
+      "status": "PASS",
+      "ms": 568,
+      "checks": [
+        {
+          "name": "the lock was held while the check was pending",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "abort: the waiting run was killed or cancelled",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no agent ran",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no started and no result callback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "the lock is free after the abort",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "the next run starts and finishes",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "name": "usage limit: claude and codex report failure.kind usage_limit; copilot reports no failure",
+      "status": "PASS",
+      "ms": 126,
+      "checks": [
+        {
+          "name": "claude: failure.kind is usage_limit",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude: resetsAt is the next 5:40pm in Madrid, or null",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude: session_id kept",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude: the existing fields are unchanged",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex: failure.kind is usage_limit",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex: resetsAt is null (the CLI gives no zone)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex: session_id kept from thread.started",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex: the existing fields are unchanged",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot: a failed run carries no failure field (not detected)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot: the existing fields are unchanged",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "name": "not a limit: transient 429, ordinary error, authentication error and success quoting a limit get no failure",
+      "status": "PASS",
+      "ms": 118,
+      "checks": [
+        {
+          "name": "a transient 429: no failure field",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an ordinary error: no failure field",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an authentication error: no failure field",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "a successful run whose text mentions a usage limit: no failure field",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "name": "compatibility: no preflightUrl unchanged, URL kept out of the prompt, non-loopback refused, /health capabilities",
+      "status": "PASS",
+      "ms": 91,
+      "checks": [
+        {
+          "name": "no preflightUrl: no check, started then result, as before",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "preflightUrl never reaches the prompt",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "a non-loopback preflightUrl is refused: no check is sent, the run starts",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "a non-loopback preflightUrl is logged as ignored",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "/health lists the capabilities",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    }
+  ]
+}

@@ -43,7 +43,7 @@ import * as path from "node:path";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "copilot";
 
@@ -143,11 +143,38 @@ export function buildEnvelope(stdout: string): string {
 	return JSON.stringify({ result, session_id: sessionId });
 }
 
+/*
+ * B2 (usage limit): deliberately NOT detected. No source available here shows
+ * what the Copilot CLI prints when the subscription limit stops a run, so no
+ * format is matched and a copilot run that hit its quota carries no `failure`.
+ * Sources checked, all without a copilot limit error:
+ *  - the installed binary (@github/copilot 1.0.89): its CLI flags and messages
+ *    are not plain text, and its zstd-compressed assets did not decode;
+ *  - the package README and the public docs: they describe the monthly
+ *    premium-request quota and the session/weekly limits, not the error output;
+ *  - the local session logs: the only `session.error` events are an
+ *    authentication error and a model-attribution error;
+ *  - the operator's copilot spike notes (CLI 1.0.91, live runs): the JSONL
+ *    event names, `result` line and exit code 0 on denials, with no limit run;
+ *  - the operator's Target hub code and step results: no copilot error type or
+ *    limit code (the only limit lines there are Claude's);
+ *  - free-code's provider error patterns: copilot appears only for context
+ *    overflow ("exceeds the limit of"), not for a subscription limit.
+ * Community quotes ("You have exceeded your premium request allowance") are
+ * user reports, not the CLI's output, so none is matched. Prefer a miss to an
+ * invented format.
+ *
+ * Tests: usage-limit.test.ts pins that a failed copilot run has no `failure`
+ * field while its existing callback fields are unchanged, and that a transient
+ * 429, an ordinary error, an authentication error and a successful run quoting
+ * a limit have none either.
+ */
 export async function runCopilot(
 	hook: HookConfig,
 	event: WebhookEvent,
 	onSpawn?: SpawnHook,
 	onStarted?: StartedHook,
+	gate?: PreflightGate,
 ): Promise<RunResult> {
 	const prompt = renderPrompt(hook, event);
 	const sessionId = event.headers.sessionid;
@@ -161,11 +188,11 @@ export async function runCopilot(
 
 	const run = wrapForSandbox(BINARY, args, hook);
 
-	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env);
+	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env, gate);
 
 	const logStream = fs.createWriteStream(logFile, { flags: "a" });
 	logStream.write(`${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`);
-	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env).then((result) => {
+	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, gate).then((result) => {
 		if (result.stdout !== undefined) result.stdout = buildEnvelope(result.stdout);
 		return result;
 	});
