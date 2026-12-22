@@ -1,10 +1,12 @@
 import * as os from "node:os";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { finished } from "node:stream/promises";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { renderPrompt, runHidden, runVisible, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { codexUsageLimit } from "./usage-limit.ts";
 
 export function spawnArgs(prompt: string, session: string | undefined, permissions?: PermissionMode, model?: string) {
 	if (session && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session)) throw new Error("Invalid Codex thread id");
@@ -43,6 +45,7 @@ export async function runCodex(
 	event: WebhookEvent,
 	onSpawn?: SpawnHook,
 	onStarted?: StartedHook,
+	gate?: PreflightGate,
 ): Promise<RunResult> {
 	const session = event.headers.sessionid;
 	const mode = session ? "resume" : "new";
@@ -62,16 +65,29 @@ export async function runCodex(
 	const run = wrapForSandbox("codex", args, hook);
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const file = path.join(logsDir(), event.hook + "-" + Date.now() + ".log");
-	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, file, onSpawn, onStarted, run.env);
+	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, file, onSpawn, onStarted, run.env, gate);
 	const stream = fs.createWriteStream(file, { flags: "a" });
-	const result = await runHidden(run.args, run.binary, cwd, mode, file, stream, onSpawn, onStarted, run.env);
+	const result = await runHidden(run.args, run.binary, cwd, mode, file, stream, onSpawn, onStarted, run.env, gate);
+	// The raw JSONL is kept for the usage-limit check: an incomplete turn that exited 0 loses its stdout below.
+	const raw = result.stdout ?? "";
 	if (result.ok) {
 		try {
-			result.stdout = buildEnvelope(result.stdout ?? "", session);
+			result.stdout = buildEnvelope(raw, session);
 		} catch {
 			result.ok = false;
 			result.stderr = "Codex returned an invalid or incomplete turn";
 			delete result.stdout;
+		}
+	}
+	if (!result.ok) {
+		// B2: a failed turn that the usage limit stopped, from the JSONL events only. The captured stdout is capped
+		// and keeps only its head, so a long turn's last events are missing from it: the whole log is read instead,
+		// once the log stream has flushed (runHidden ends it when the process closes).
+		await finished(stream).catch(() => undefined);
+		const limit = codexUsageLimit(fs.readFileSync(file, "utf8"));
+		if (limit) {
+			result.failure = limit.failure;
+			if (limit.sessionId) result.sessionId = limit.sessionId;
 		}
 	}
 	return result;

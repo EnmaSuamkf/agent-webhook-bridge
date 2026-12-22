@@ -17,7 +17,8 @@ import { logsDir } from "../../broker/config.ts";
 import type { HookConfig, PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { claudeUsageLimit } from "./usage-limit.ts";
 
 /** Alias kept so external callers that imported the old name keep compiling. */
 export type ClaudeRunResult = RunResult;
@@ -47,7 +48,13 @@ export function spawnArgs(
 	return args;
 }
 
-export function runClaude(hook: HookConfig, event: WebhookEvent, onSpawn?: SpawnHook, onStarted?: StartedHook): Promise<RunResult> {
+export function runClaude(
+	hook: HookConfig,
+	event: WebhookEvent,
+	onSpawn?: SpawnHook,
+	onStarted?: StartedHook,
+	gate?: PreflightGate,
+): Promise<RunResult> {
 	const prompt = renderPrompt(hook, event);
 	const sessionId = event.headers.sessionid;
 	const mode: "resume" | "new" = sessionId ? "resume" : "new";
@@ -71,11 +78,24 @@ export function runClaude(hook: HookConfig, event: WebhookEvent, onSpawn?: Spawn
 	// file and (via the identical bind-mount path) the transcripts live.
 	const run = wrapForSandbox(BINARY, args, hook);
 
-	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env);
+	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, logFile, onSpawn, onStarted, run.env, gate);
 
 	// Hidden mode: Node owns the log file directly, so the header is written
 	// here up front (there's no terminal shell to print its own).
 	const logStream = fs.createWriteStream(logFile, { flags: "a" });
 	logStream.write(`${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`);
-	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env);
+	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, gate).then(withUsageLimit);
+}
+
+/**
+ * B2: a failed run whose envelope says the subscription usage limit stopped it
+ * gets `failure`; the envelope's own `session_id` is kept in the callback. A
+ * visible run has no stdout to read, so it reports no failure.
+ */
+function withUsageLimit(result: RunResult): RunResult {
+	if (!result.ok && result.stdout) {
+		const failure = claudeUsageLimit(result.stdout, new Date());
+		if (failure) result.failure = failure;
+	}
+	return result;
 }

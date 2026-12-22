@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA report · Usage protection M6 bridge 1/2 · agent-webhook-bridge</title>
+<style>
+body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 1020px; padding: 0 1rem; color: #1d1f24; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+h2 { border-bottom: 1px solid #d8dbe0; padding-bottom: .25rem; margin-top: 2.2rem; }
+h3 { margin-bottom: .2rem; }
+h4 { margin: 1rem 0 .3rem; font-size: 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border: 1px solid #d8dbe0; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; }
+pre { background: #f6f7f9; border: 1px solid #e1e4e8; padding: .6rem; overflow-x: auto; font-size: 12.5px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+code { background: #f1f2f4; padding: 0 .2rem; border-radius: 3px; }
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 4px; font-size: 13px; font-weight: 600; vertical-align: middle; }
+.badge.pass { background: #dff5e4; color: #14632a; }
+.badge.fail { background: #fbe0e0; color: #8a1d1d; }
+.status { font-size: 1.1rem; }
+.meta { color: #5f6672; font-size: 13px; margin: 0 0 .4rem; }
+.checks li.ok { color: #14632a; }
+.checks li.bad { color: #8a1d1d; }
+.kv th { width: 15rem; }
+.note { background: #fff8e1; border: 1px solid #f0d98c; padding: .6rem .8rem; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>QA report · Usage protection M6 bridge 1/2 · agent-webhook-bridge</h1>
+<p class="status">Status: <span class="badge pass">PASSED</span> · planned 8 · executed 8 · passed 8 · failed 0</p>
+
+<h2>Header</h2>
+<table class="kv">
+<tr><th>Workflow</th><td>Usage protection M6 bridge 1/2 · agent-webhook-bridge (check before a queued run starts, usage-limit failures)</td></tr>
+<tr><th>Workflow ID</th><td>3145f81f-4bb3-4451-b072-4b84ea78a7f8</td></tr>
+<tr><th>Target</th><td>Usage protection (e95e3204-b324-41fb-bb23-63460494b375)</td></tr>
+<tr><th>Milestone</th><td>M6 (ff2fc43a-299f-4eec-9a9c-051e13b017de)</td></tr>
+<tr><th>Agent</th><td>Claude (claude-haiku-5-5), running inline in one conversation</td></tr>
+<tr><th>Sandbox</th><td>None. The script runs on the host, starts its own broker as a child process, and uses fake CLIs. No container.</td></tr>
+<tr><th>Permissions</th><td>The session's tool permissions. No provider is called, no quota is spent, and the live hub (8893) and broker (8890) are never used.</td></tr>
+<tr><th>Date</th><td>2026-12-22</td></tr>
+<tr><th>Status</th><td>passed</td></tr>
+<tr><th>Report generated</th><td>2026-12-22T14:10:19.659Z</td></tr>
+</table>
+
+<h2>What was built</h2>
+<ul>
+<li><b>B1 pre-start check:</b> an event may carry <code>preflightUrl</code> (loopback only, like <code>callbackUrl</code>). Once the run holds its workdir lock, the broker POSTs <code>{"preflight":true,"jobId":…}</code>. <code>{"proceed":false,"reason":…}</code> stops the run: the agent never runs, no <code>started</code> is sent, and the result is <code>notStarted</code>. Any other answer starts the run. The wrapper waits on a decision pipe while it holds the lock.</li>
+<li><b>B2 usage-limit failure:</b> a failed run stopped by the subscription usage limit carries <code>failure: {kind: "usage_limit", resetsAt}</code> with <code>session_id</code> kept. claude and codex are detected. copilot is not detected (see limitations).</li>
+<li><b>B3 capabilities:</b> <code>GET /health</code> returns <code>capabilities: ["preflight", "failure_kind"]</code>.</li>
+<li><b>Docs and QA:</b> README sections for B1–B3, and this QA script with cases C1–C8.</li>
+</ul>
+
+<h2>Tested environment</h2>
+<table class="kv">
+<tr><th>Repository</th><td>agent-webhook-bridge (QA_BRIDGE_DIR unset, so the script uses this repo)</td></tr>
+<tr><th>Branch</th><td>feat/target-usage-protection-bridge</td></tr>
+<tr><th>Commit under test</th><td>3f422bc483870c187d982658d804afdbaeb2c1d7 (short 3f422bc). Working tree: the QA script's event recording (uncommitted tooling, see below).</td></tr>
+<tr><th>Node</th><td>v24.21.0 (runs the .ts sources directly, no build)</td></tr>
+<tr><th>Host</th><td>Linux; bash; /usr/bin/flock</td></tr>
+<tr><th>Child broker</th><td>node broker/daemon.ts from the repo, on a free port (never 8890, 8893, 8993 or 8994), with a temporary AWB_HOME</td></tr>
+<tr><th>Fake CLIs</th><td>sh scripts named claude, codex and copilot, first on PATH. Each records its run, sleeps on a "slow" prompt when asked, prints a fixture file and exits with a given code.</td></tr>
+<tr><th>Fake hub</th><td>an HTTP server inside the script, on a free loopback port. It answers the check and records every callback in arrival order.</td></tr>
+<tr><th>QA_AWB_URL</th><td>unset (the QA stack's smoke check is not run in this session)</td></tr>
+</table>
+
+<h2>Coverage</h2>
+<table>
+<tr><th>Case</th><th>Name</th><th>Planned</th><th>Executed</th><th>Result</th><th>Checks</th><th>Hub events</th></tr>
+<tr><td>C1</td><td>proceed: the agent runs once, after the check and before started</td><td>yes</td><td>yes</td><td>pass</td><td>3</td><td>3</td></tr>
+<tr><td>C2</td><td>deferred: proceed:false never runs the agent; notStarted with the reason; the next queued run starts</td><td>yes</td><td>yes</td><td>pass</td><td>4</td><td>5</td></tr>
+<tr><td>C3</td><td>queued: the check waits for the workdir lock, behind an earlier run and behind an outside flock</td><td>yes</td><td>yes</td><td>pass</td><td>4</td><td>9</td></tr>
+<tr><td>C4</td><td>unknown answers start the run: 500, invalid JSON, unknown value, refused, timeout</td><td>yes</td><td>yes</td><td>pass</td><td>5</td><td>14</td></tr>
+<tr><td>C5</td><td>abort during the check: no agent, no result callback, the lock is free</td><td>yes</td><td>yes</td><td>pass</td><td>6</td><td>4</td></tr>
+<tr><td>C6</td><td>usage limit: claude and codex report failure.kind usage_limit; copilot reports no failure</td><td>yes</td><td>yes</td><td>pass</td><td>10</td><td>9</td></tr>
+<tr><td>C7</td><td>not a limit: transient 429, ordinary error, authentication error and success quoting a limit get no failure</td><td>yes</td><td>yes</td><td>pass</td><td>4</td><td>12</td></tr>
+<tr><td>C8</td><td>compatibility: no preflightUrl unchanged, URL kept out of the prompt, non-loopback refused, /health capabilities</td><td>yes</td><td>yes</td><td>pass</td><td>5</td><td>7</td></tr>
+<tr><th colspan="2">Total</th><th>8</th><th>8</th><th>8 passed, 0 failed</th><th>41</th><th>63</th></tr>
+</table>
+
+<h2>Cases</h2>
+<section class="case" id="C1">
+<h3>C1 · proceed: the agent runs once, after the check and before started <span class="badge pass">PASS</span></h3>
+<p class="meta">3 checks · 3 hub events · 92 ms</p>
+<h4>Steps</h4><ol><li>Hook with consumer spawn:claude; the fake claude prints {&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}.</li><li>Submit job c1 with callbackUrl, startedCallbackUrl and preflightUrl. The fake hub answers the check with proceed (default).</li></ol>
+<h4>Expected</h4><ul><li>Order at the hub: preflight, started, result.</li><li>The fake agent ran exactly once.</li><li>Result ok, with result &quot;done&quot;.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ order: preflight, started, result</li><li class="ok">✔ the agent ran once</li><li class="ok">✔ ok, with the envelope result</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c1             {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c1&quot;}
+started   c1
+result    c1             {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C2">
+<h3>C2 · deferred: proceed:false never runs the agent; notStarted with the reason; the next queued run starts <span class="badge pass">PASS</span></h3>
+<p class="meta">4 checks · 5 hub events · 68 ms</p>
+<h4>Steps</h4><ol><li>Hook with consumer spawn:claude. The fake hub answers job c2-deferred with {&quot;proceed&quot;:false,&quot;reason&quot;:&quot;qa_deferred&quot;}.</li><li>Submit c2-deferred, then c2-next on the same workdir (it queues behind the deferred job).</li></ol>
+<h4>Expected</h4><ul><li>c2-deferred: preflight then result only, no started callback.</li><li>Result ok false, notStarted true, reason &quot;qa_deferred&quot;, no exit code.</li><li>The agent never ran for c2-deferred.</li><li>c2-next then starts and finishes with ok true.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ deferred: preflight then result only, no started callback</li><li class="ok">✔ deferred: ok false, notStarted true, the reason</li><li class="ok">✔ deferred: the agent never ran for it</li><li class="ok">✔ the next queued run started and finished</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c2-deferred    {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c2-deferred&quot;}
+result    c2-deferred    {&quot;ok&quot;:false,&quot;notStarted&quot;:true,&quot;reason&quot;:&quot;qa_deferred&quot;,&quot;exitCode&quot;:null,&quot;mode&quot;:&quot;new&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;}
+preflight c2-next        {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c2-next&quot;}
+started   c2-next
+result    c2-next        {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C3">
+<h3>C3 · queued: the check waits for the workdir lock, behind an earlier run and behind an outside flock <span class="badge pass">PASS</span></h3>
+<p class="meta">4 checks · 9 hub events · 2335 ms</p>
+<h4>Steps</h4><ol><li>(a) Submit c3-slow (its fake agent sleeps 1 s), then c3-second on the same workdir.</li><li>(b) An outside process holds the workdir lock (flock &lt;lock&gt; sleep 1.2). Submit c3-outside while it holds the lock.</li></ol>
+<h4>Expected</h4><ul><li>(a) The check for c3-second is sent only after c3-slow has finished.</li><li>(b) No check while the outside holder keeps the lock; the check is sent after it lets go, and the run then finishes.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ queued run: its check comes after the earlier run finished</li><li class="ok">✔ outside flock: no check while the holder keeps the lock</li><li class="ok">✔ outside flock: the check comes after the holder lets go</li><li class="ok">✔ outside flock: the run then finished</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c3-slow        {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c3-slow&quot;}
+started   c3-slow
+result    c3-slow        {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c3-second      {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c3-second&quot;}
+started   c3-second
+result    c3-second      {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c3-outside     {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c3-outside&quot;}
+started   c3-outside
+result    c3-outside     {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C4">
+<h3>C4 · unknown answers start the run: 500, invalid JSON, unknown value, refused, timeout <span class="badge pass">PASS</span></h3>
+<p class="meta">5 checks · 14 hub events · 20167 ms</p>
+<h4>Steps</h4><ol><li>Five jobs, each on its own workdir: the check answers HTTP 500; invalid JSON; {&quot;proceed&quot;:&quot;no&quot;}; a refused connection (a closed loopback port); and no answer within the 20 s limit (the hub delays 21 s).</li></ol>
+<h4>Expected</h4><ul><li>Each run starts (started, then result with ok true) and runs once.</li><li>The refused case has no check event at the hub.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ a 500 status: the run starts and finishes</li><li class="ok">✔ an invalid JSON body: the run starts and finishes</li><li class="ok">✔ an unrecognised proceed value: the run starts and finishes</li><li class="ok">✔ a refused connection: the run starts and finishes</li><li class="ok">✔ no answer within the 20 s limit: the run starts and finishes</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c4-0           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c4-0&quot;}
+started   c4-0
+result    c4-0           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c4-1           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c4-1&quot;}
+started   c4-1
+result    c4-1           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c4-2           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c4-2&quot;}
+started   c4-2
+result    c4-2           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+started   c4-3
+result    c4-3           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c4-4           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c4-4&quot;}
+started   c4-4
+result    c4-4           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C5">
+<h3>C5 · abort during the check: no agent, no result callback, the lock is free <span class="badge pass">PASS</span></h3>
+<p class="meta">6 checks · 4 hub events · 593 ms</p>
+<h4>Steps</h4><ol><li>Submit c5-held. The fake hub holds its check without answering, and the test waits until the check arrives.</li><li>POST /hook/qa/abort with jobId c5-held. Then submit c5-next on the same workdir.</li></ol>
+<h4>Expected</h4><ul><li>The abort answers killed or cancelled_queued.</li><li>No agent ran; no started and no result for c5-held; the workdir lock is free.</li><li>c5-next runs and finishes with ok true.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ the lock was held while the check was pending</li><li class="ok">✔ abort: the waiting run was killed or cancelled</li><li class="ok">✔ no agent ran</li><li class="ok">✔ no started and no result callback</li><li class="ok">✔ the lock is free after the abort</li><li class="ok">✔ the next run starts and finishes</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c5-held        {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c5-held&quot;}
+preflight c5-next        {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c5-next&quot;}
+started   c5-next
+result    c5-next        {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C6">
+<h3>C6 · usage limit: claude and codex report failure.kind usage_limit; copilot reports no failure <span class="badge pass">PASS</span></h3>
+<p class="meta">10 checks · 9 hub events · 127 ms</p>
+<h4>Steps</h4><ol><li>claude fake exits 1 with the known envelope: is_error true, error rate_limit, api_error_status 429, result &quot;You've hit your session limit · resets 5:40pm (Europe/Madrid)&quot;, session_id qa-claude-session-1.</li><li>codex fake exits 1 with thread.started (qa-codex-thread-1), then turn.failed with codex_error_info usage_limit_exceeded.</li><li>copilot fake exits 1 with &quot;You have exceeded your premium request allowance.&quot; (a negative: copilot is not detected).</li></ol>
+<h4>Expected</h4><ul><li>claude: failure.kind usage_limit; resetsAt is the next 5:40 pm Madrid, or null; session_id kept; existing fields unchanged.</li><li>codex: failure.kind usage_limit; resetsAt null; session_id qa-codex-thread-1 kept; existing fields unchanged.</li><li>copilot: the failed run has no failure field; its existing fields are unchanged.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ claude: failure.kind is usage_limit</li><li class="ok">✔ claude: resetsAt is the next 5:40pm in Madrid, or null</li><li class="ok">✔ claude: session_id kept</li><li class="ok">✔ claude: the existing fields are unchanged</li><li class="ok">✔ codex: failure.kind is usage_limit</li><li class="ok">✔ codex: resetsAt is null (the CLI gives no zone)</li><li class="ok">✔ codex: session_id kept from thread.started</li><li class="ok">✔ codex: the existing fields are unchanged</li><li class="ok">✔ copilot: a failed run carries no failure field (not detected)</li><li class="ok">✔ copilot: the existing fields are unchanged</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c6-claude      {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c6-claude&quot;}
+started   c6-claude
+result    c6-claude      {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;error&quot;:&quot;rate_limit&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;You've hit your session limit · resets 5:40pm (Europe/Madrid)&quot;,&quot;session_id&quot;:&quot;qa-claude-session-1&quot;,&quot;failure&quot;:{&quot;kind&quot;:&quot;usage_limit&quot;,&quot;resets …
+preflight c6-codex       {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c6-codex&quot;}
+started   c6-codex
+result    c6-codex       {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;{\&quot;type\&quot;:\&quot;thread.started\&quot;,\&quot;thread_id\&quot;:\&quot;qa-codex-thread-1\&quot;}\n{\&quot;type\&quot;:\&quot;turn.started\&quot;}\n{\&quot;type\&quot;:\&quot;turn.failed\&quot;,\&quot;error\&quot;:{\&quot;message\&quot;:\&quot;You’ve hit  …
+preflight c6-copilot     {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c6-copilot&quot;}
+started   c6-copilot
+result    c6-copilot     {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;You have exceeded your premium request allowance.\n&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C7">
+<h3>C7 · not a limit: transient 429, ordinary error, authentication error and success quoting a limit get no failure <span class="badge pass">PASS</span></h3>
+<p class="meta">4 checks · 12 hub events · 116 ms</p>
+<h4>Steps</h4><ol><li>Four claude fakes, each on its own workdir: a transient 429 (exit 1); an ordinary error (exit 1); an authentication error (exit 1); and a successful run (exit 0) whose result is the limit text.</li></ol>
+<h4>Expected</h4><ul><li>None of the four has a failure field.</li><li>Their ok values are false, false, false and true.</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ a transient 429: no failure field</li><li class="ok">✔ an ordinary error: no failure field</li><li class="ok">✔ an authentication error: no failure field</li><li class="ok">✔ a successful run whose text mentions a usage limit: no failure field</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>preflight c7-0           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c7-0&quot;}
+started   c7-0
+result    c7-0           {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;error&quot;:&quot;rate_limit&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;Server is temporarily limiting requests (not your usage limit)&quot;,&quot;session_id&quot;:&quot;qa-claude-429&quot;}
+preflight c7-1           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c7-1&quot;}
+started   c7-1
+result    c7-1           {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;error&quot;:&quot;invalid_request&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;Prompt is too long for this model.&quot;,&quot;session_id&quot;:&quot;qa-claude-ordinary&quot;}
+preflight c7-2           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c7-2&quot;}
+started   c7-2
+result    c7-2           {&quot;ok&quot;:false,&quot;exitCode&quot;:1,&quot;mode&quot;:&quot;new&quot;,&quot;error&quot;:&quot;authentication_failed&quot;,&quot;logFile&quot;:&quot;&lt;temporary&gt;&quot;,&quot;result&quot;:&quot;Authentication failed for this request.&quot;,&quot;session_id&quot;:&quot;qa-claude-auth&quot;}
+preflight c7-3           {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c7-3&quot;}
+started   c7-3
+result    c7-3           {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;You've hit your session limit · resets 5:40pm (Europe/Madrid)&quot;,&quot;session_id&quot;:&quot;qa-claude-success&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+<section class="case" id="C8">
+<h3>C8 · compatibility: no preflightUrl unchanged, URL kept out of the prompt, non-loopback refused, /health capabilities <span class="badge pass">PASS</span></h3>
+<p class="meta">5 checks · 7 hub events · 92 ms</p>
+<h4>Steps</h4><ol><li>A job with no preflightUrl; a job whose prompt is inspected; a job with a non-loopback preflightUrl (http://example.com/...); GET /health on the child broker.</li></ol>
+<h4>Expected</h4><ul><li>No check: started then result, with no notStarted or failure field.</li><li>preflightUrl, callbackUrl, startedCallbackUrl and jobId never reach the prompt.</li><li>The non-loopback URL is ignored (logged) and the run starts.</li><li>/health lists the capabilities [&quot;preflight&quot;, &quot;failure_kind&quot;].</li></ul>
+<h4>Actual (checks)</h4><ul class="checks"><li class="ok">✔ no preflightUrl: no check, started then result, as before</li><li class="ok">✔ preflightUrl never reaches the prompt</li><li class="ok">✔ a non-loopback preflightUrl is refused: no check is sent, the run starts</li><li class="ok">✔ a non-loopback preflightUrl is logged as ignored</li><li class="ok">✔ /health lists the capabilities</li></ul>
+<h4>Callback excerpts (hub, in arrival order)</h4><pre>started   c8-plain
+result    c8-plain       {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+preflight c8-prompt      {&quot;preflight&quot;:true,&quot;jobId&quot;:&quot;c8-prompt&quot;}
+started   c8-prompt
+result    c8-prompt      {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}
+started   c8-nonloop
+result    c8-nonloop     {&quot;ok&quot;:true,&quot;exitCode&quot;:0,&quot;mode&quot;:&quot;new&quot;,&quot;result&quot;:&quot;done&quot;,&quot;session_id&quot;:&quot;qa-session-ok&quot;}</pre>
+<p><b>Result:</b> pass</p>
+</section>
+
+<h2>Run output</h2>
+<pre>PASS C1 proceed: the agent runs once, after the check and before started
+PASS C2 deferred: proceed:false never runs the agent; notStarted with the reason; the next queued run starts
+PASS C3 queued: the check waits for the workdir lock, behind an earlier run and behind an outside flock
+PASS C4 unknown answers start the run: 500, invalid JSON, unknown value, refused, timeout
+PASS C5 abort during the check: no agent, no result callback, the lock is free
+PASS C6 usage limit: claude and codex report failure.kind usage_limit; copilot reports no failure
+PASS C7 not a limit: transient 429, ordinary error, authentication error and success quoting a limit get no failure
+PASS C8 compatibility: no preflightUrl unchanged, URL kept out of the prompt, non-loopback refused, /health capabilities
+QA SUMMARY planned=8 passed=8 failed=0</pre>
+<p>The script exited 0. Its last line is <code>QA SUMMARY planned=8 passed=8 failed=0</code>. The same numbers are in <code>results.json</code> beside this report.</p>
+
+<h2>Temporary data created and deleted</h2>
+<ul>
+<li>One temporary folder per run, under the system temp directory (awb-qa-bridge-…). It holds the child broker's AWB_HOME (hooks.json, events.db, logs, workdir lock files), the fake CLI binaries, the fixture files, one workdir per case, and the broker log. The script deleted it at the end. Afterwards no awb-qa-bridge folder remained.</li>
+<li>Processes the script started: the child broker, the outside flock holder used in C3, and the fake agent runs. The script stopped each by PID. The run recorded <code>leftoverProcesses: 0</code>, and no QA process was left running.</li>
+<li>Repository files: <code>QA/usage-protection-bridge/results.json</code> (regenerated by the run) and this <code>report.html</code> (new). Both are uncommitted, as the step asked.</li>
+</ul>
+
+<h2>Fixes during QA</h2>
+<p>None were needed. No case failed in this run, so no product fix was made in this step and nothing was committed for it.</p>
+<p>One change was made to the QA tooling so the report could show callbacks: the hub now keeps each check's body, and each case records the hub events it received. This does not change the checks, and it is not part of the product.</p>
+
+<h2>Known limitations</h2>
+<ul>
+<li><b>copilot usage limits are not detected.</b> No source available here confirms what the Copilot CLI prints when a subscription limit stops a run. The copilot adapter therefore reports no <code>failure</code> for it. C6 checks that a failed copilot run keeps its existing fields and has no failure field. It does not fake a copilot format.</li>
+<li><b>The claude detector assumes a failed run exits non-zero.</b> If claude exits 0 on a limit error, no failure is reported. This is unverified.</li>
+<li><b>The codex error layout is not confirmed against a capture.</b> Both an object with <code>message</code> and a plain string are accepted. codex's <code>resetsAt</code> is always null.</li>
+<li><b>Visible-mode runs</b> have no stdout, so they report no failure.</li>
+<li><b>The fake CLIs stand in for the real agents.</b> The claude envelope and reset text are the operator's known case, not a live capture, so the real output has not been seen by this run.</li>
+<li><b>C4 takes about 20 seconds</b>, because the broker's pre-start limit is a fixed 20 s.</li>
+<li><b>The QA_AWB_URL smoke check</b> (C8, against the QA stack's broker) was not run, because the variable was unset.</li>
+<li><b>Not related to the script:</b> a broker started from this repo was already listening on the live port 8890 before this QA run. The script never touched it.</li>
+</ul>
+
+<h2>Manual tests for the operator</h2>
+<ul>
+<li>Start a development broker on a free port, with a hook whose <code>preflightUrl</code> points to a local test server that answers <code>{"proceed":false,"reason":"manual"}</code>. Submit an event and check that the result is <code>notStarted</code> and that no agent process starts.</li>
+<li><code>curl</code> <code>/health</code> on a development broker and check that it lists <code>capabilities</code>.</li>
+<li>Run one real claude job with a <code>preflightUrl</code> that answers proceed, and check the <code>started</code> and <code>result</code> callbacks. This spends a small amount of quota, so it is the operator's call.</li>
+<li>Run a visible-mode job on a desktop with gnome-terminal, with a deferred answer, and check that no window opens.</li>
+<li>Capture one real claude usage-limit failure, to confirm the envelope and the exit code. This spends quota, so it is the operator's call.</li>
+</ul>
+
+</body>
+</html>

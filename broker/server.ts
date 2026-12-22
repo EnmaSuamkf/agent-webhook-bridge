@@ -26,6 +26,14 @@ export interface ServerDeps {
 	log: (message: string, type?: "info" | "warning" | "error") => void;
 }
 
+/**
+ * What this broker can do beyond the original protocol, listed by `GET /health`
+ * so a caller can tell an older bridge apart (B3). `preflight`: the pre-start
+ * check (`preflightUrl`). `failure_kind`: the structured `failure` on a
+ * usage-limit failure.
+ */
+export const CAPABILITIES = ["preflight", "failure_kind"] as const;
+
 const FORWARDED_HEADERS = [
 	"content-type",
 	"user-agent",
@@ -79,7 +87,7 @@ export function createServer(deps: ServerDeps): http.Server {
 		const parts = url.pathname.split("/").filter(Boolean);
 
 		if (req.method === "GET" && url.pathname === "/health") {
-			sendJson(res, 200, { ok: true, hooks: Object.keys(cfg.hooks) });
+			sendJson(res, 200, { ok: true, hooks: Object.keys(cfg.hooks), capabilities: CAPABILITIES });
 			return;
 		}
 
