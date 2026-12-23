@@ -30,9 +30,10 @@ export interface ServerDeps {
  * What this broker can do beyond the original protocol, listed by `GET /health`
  * so a caller can tell an older bridge apart (B3). `preflight`: the pre-start
  * check (`preflightUrl`). `failure_kind`: the structured `failure` on a
- * usage-limit failure.
+ * usage-limit failure. `effort`: a hook's `effort` is passed to the spawned
+ * CLI (E1); an older bridge ignores it in hooks.json.
  */
-export const CAPABILITIES = ["preflight", "failure_kind"] as const;
+export const CAPABILITIES = ["preflight", "failure_kind", "effort"] as const;
 
 const FORWARDED_HEADERS = [
 	"content-type",

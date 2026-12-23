@@ -22,6 +22,24 @@ export const PERMISSION_MODES: PermissionMode[] = [
 	"plan",
 ];
 
+/** The runners a hook can spawn (the `spawn:<name>` consumers). */
+export type EffortRunner = "claude" | "codex" | "copilot" | "cursor" | "free-code";
+
+/**
+ * The reasoning-effort levels each runner's CLI takes, in the order the CLI
+ * lists them. This table is the only source of levels: a hook's `effort` reaches
+ * a command line only when it is one of these, so nothing else written in
+ * hooks.json can. An empty list means the runner takes no effort flag (Cursor
+ * and free-code put the effort inside the model id instead).
+ */
+export const EFFORT_LEVELS: Record<EffortRunner, readonly string[]> = {
+	claude: ["low", "medium", "high", "xhigh", "max"],
+	codex: ["low", "medium", "high", "xhigh", "max"],
+	copilot: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+	cursor: [],
+	"free-code": [],
+};
+
 /**
  * Where a hook's agent runs. Absent from a hook means the historical
  * behaviour — spawn the CLI directly on the host, as your user, on your real
@@ -92,6 +110,14 @@ export interface HookConfig {
 	 * flag (the CLI's own default). Not validated here; the CLI rejects unknown ids.
 	 */
 	model?: string;
+	/**
+	 * Reasoning effort for the spawned CLI, one of the runner's levels in
+	 * `EFFORT_LEVELS`: `--effort` (claude), `--reasoning-effort` (copilot) or
+	 * `-c model_reasoning_effort=…` (codex). Omitted or empty = no flag (the
+	 * CLI's own default). A value the runner does not take is not an error: the
+	 * run goes on without it and its run log says so.
+	 */
+	effort?: string;
 	/**
 	 * Run spawned claude invocations in a visible gnome-terminal window
 	 * instead of hidden/piped-to-logfile. Streams live (forces

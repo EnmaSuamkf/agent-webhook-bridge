@@ -219,3 +219,23 @@ test("spawnArgs passes --model as two argv items on new and resumed runs, and om
 		for (const m of [undefined, ""]) assert.equal(spawnArgs("p", "/repo", sid, "acceptEdits", "json", m).includes("--model"), false);
 	}
 });
+
+test("spawnArgs passes --reasoning-effort as two argv items, new and resumed", () => {
+	const base = ["-p", "p", "--output-format", "json", "--stream", "off", "--no-auto-update", "--no-color", "--no-ask-user"];
+	const resumed = spawnArgs("p", "/repo", SID, undefined, "json", undefined, "high");
+	assert.deepEqual(resumed, [...base, `--resume=${SID}`, ...READ_ONLY, "--reasoning-effort", "high"]);
+	const fresh = spawnArgs("p", "/repo", undefined, undefined, "json", undefined, "high");
+	assert.deepEqual(fresh.slice(0, 9), base);
+	assert.match(fresh[9], /^--session-id=/);
+	assert.deepEqual(fresh.slice(10), [...READ_ONLY, "--reasoning-effort", "high"]);
+});
+
+test("spawnArgs without an effort (absent or empty) is unchanged, and a non-level adds nothing", () => {
+	for (const effort of [undefined, "", "turbo", "high low"]) {
+		const args = spawnArgs("p", "/repo", SID, undefined, "json", undefined, effort);
+		assert.deepEqual(args, [
+			"-p", "p", "--output-format", "json", "--stream", "off", "--no-auto-update", "--no-color", "--no-ask-user",
+			`--resume=${SID}`, ...READ_ONLY,
+		]);
+	}
+});

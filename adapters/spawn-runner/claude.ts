@@ -17,7 +17,7 @@ import { logsDir } from "../../broker/config.ts";
 import type { HookConfig, PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, effortLevel, modelArgs, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 import { claudeUsageLimit } from "./usage-limit.ts";
 
 /** Alias kept so external callers that imported the old name keep compiling. */
@@ -27,8 +27,8 @@ const BINARY = "claude";
 
 /**
  * The argv `runClaude` spawns `claude` with. Extracted so tests can pin the flag
- * list directly. A `sessionId` resumes that session; `--model` rides along on
- * both paths.
+ * list directly. A `sessionId` resumes that session; `--model` and `--effort`
+ * ride along on both paths.
  */
 export function spawnArgs(
 	prompt: string,
@@ -36,6 +36,7 @@ export function spawnArgs(
 	sessionId: string | undefined,
 	permissionMode: PermissionMode | undefined,
 	model?: string,
+	effort?: string,
 ): string[] {
 	const args = sessionId
 		? ["--resume", sessionId, "-p", prompt, "--output-format", outputFormat]
@@ -45,6 +46,8 @@ export function spawnArgs(
 	// into a permission mode explicitly.
 	if (permissionMode) args.push("--permission-mode", permissionMode);
 	args.push(...modelArgs(model));
+	const level = effortLevel("claude", effort);
+	if (level) args.push("--effort", level);
 	return args;
 }
 
@@ -65,11 +68,12 @@ export function runClaude(
 	// in runVisible is what actually makes it readable before the window
 	// closes -- neither format streams token-by-token, only stream-json does).
 	const outputFormat = hook.visible ? "text" : "json";
-	const args = spawnArgs(prompt, outputFormat, sessionId, hook.permissionMode, hook.model);
+	const args = spawnArgs(prompt, outputFormat, sessionId, hook.permissionMode, hook.model, hook.effort);
 
 	const cwd = hook.workdir ?? process.cwd();
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const logFile = path.join(logsDir(), `${event.hook}-${Date.now()}.log`);
+	noteEffort("claude", hook.effort, logFile);
 
 	// Last step before spawning: a hook with a `sandbox` block gets this exact
 	// argv re-expressed as `docker run --rm … claude …`; without one the pair

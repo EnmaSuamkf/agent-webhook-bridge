@@ -531,13 +531,13 @@ test("a non-loopback preflightUrl is refused like callbackUrl: no check is made 
 	assert.ok(s.logs.some((m) => m.includes("ignoring non-loopback preflightUrl")), "the refusal is logged");
 });
 
-test("GET /health lists the B3 capabilities", async (t) => {
+test("GET /health lists the B3 capabilities and effort (E2), in that order", async (t) => {
 	const s = await setup();
 	t.after(() => s.close());
 	const health = await s.health();
 	assert.equal(health.ok, true);
 	assert.deepEqual(health.hooks, [HOOK]);
-	assert.deepEqual(health.capabilities, ["preflight", "failure_kind"]);
+	assert.deepEqual(health.capabilities, ["preflight", "failure_kind", "effort"]);
 });
 
 // Every spawn adapter takes the same path through the check. Cursor's warm-up runs only after a proceed.

@@ -45,7 +45,7 @@ import * as path from "node:path";
 import { bridgeDir, logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "free-code";
 
@@ -197,6 +197,8 @@ export function runFreeCode(
 	const cwd = hook.workdir ?? process.cwd();
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const logFile = path.join(logsDir(), `${event.hook}-${Date.now()}.log`);
+	// free-code takes no effort flag: a hook's effort goes in the model id. The note says so; the argv is unchanged.
+	noteEffort("free-code", hook.effort, logFile);
 
 	// Same sandbox rewrite as the claude adapter (see sandbox.ts): unchanged
 	// without a `sandbox` block, `docker run --rm … free-code …` with one. The

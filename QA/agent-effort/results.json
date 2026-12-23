@@ -1,0 +1,348 @@
+{
+  "planned": 9,
+  "passed": 9,
+  "failed": 0,
+  "leftoverProcesses": 0,
+  "qaStackChecked": false,
+  "bridge": "../..",
+  "generatedAt": "2026-12-23T16:26:12.295Z",
+  "cases": [
+    {
+      "id": "C1",
+      "name": "claude: --effort high once, for a new and a resumed session",
+      "status": "PASS",
+      "ms": 120,
+      "checks": [
+        {
+          "name": "new session: argv is exactly -p go --output-format json --effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "resumed session: argv is exactly --resume <id> ... --effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--effort appears exactly once in each run",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "copilot: --reasoning-effort high once, for a new and a resumed session",
+      "status": "PASS",
+      "ms": 79,
+      "checks": [
+        {
+          "name": "new session: copilot base, a fresh --session-id, read-only tools, then --reasoning-effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "resumed session: argv is exactly --resume=<id> ... --reasoning-effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--reasoning-effort appears exactly once in each run",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "codex: -c model_reasoning_effort=\"high\" before resume and before --, new and resumed",
+      "status": "PASS",
+      "ms": 80,
+      "checks": [
+        {
+          "name": "new session: argv is exactly ... -c model_reasoning_effort=\"high\" -- go",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "resumed session: argv is exactly ... -c model_reasoning_effort=\"high\" resume <id> -- go",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "-c appears exactly once in each run",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "name": "no effort: absent or empty leaves all five runners unchanged, and the log has no effort line",
+      "status": "PASS",
+      "ms": 384,
+      "checks": [
+        {
+          "name": "claude, effort absent: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude, effort absent: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude, effort empty: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude, effort empty: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot, effort absent: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot, effort absent: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot, effort empty: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot, effort empty: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex, effort absent: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex, effort absent: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex, effort empty: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex, effort empty: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "cursor, effort absent: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "cursor, effort absent: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "cursor, effort empty: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "cursor, effort empty: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code, effort absent: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code, effort absent: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code, effort empty: arguments are the ones of today",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code, effort empty: no effort in the arguments, no effort line in the log",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "name": "not supported: cursor, free-code, an unknown level and spaces and quotes add nothing; the run goes on; one log line",
+      "status": "PASS",
+      "ms": 149,
+      "checks": [
+        {
+          "name": "cursor with high: arguments are unchanged",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "cursor with high: the run went on, and the log has one effort line naming cursor",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code with high: arguments are unchanged",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "free-code with high: the run went on, and the log has one effort line naming free-code",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude with turbo: arguments are unchanged",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude with turbo: the run went on, and the log has one effort line naming claude",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude with spaces and quotes: no part of the value is in the arguments",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "claude with spaces and quotes: the run went on, and the log has one effort line",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "name": "docker sandbox: the flag reaches the CLI arguments inside docker run, for claude, copilot and codex",
+      "status": "PASS",
+      "ms": 106,
+      "checks": [
+        {
+          "name": "claude in docker: docker run, and the CLI after the image has --effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot in docker: the CLI after the image has --reasoning-effort high",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex in docker: the CLI after the image has -c model_reasoning_effort=\"high\" before resume",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "name": "/health lists preflight, failure_kind and effort (and the QA stack when QA_AWB_URL is set)",
+      "status": "PASS",
+      "ms": 9,
+      "checks": [
+        {
+          "name": "/health: ok, and capabilities are preflight, failure_kind and effort, in that order",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "name": "awb add --effort high is stored and listed; a wrong level and cursor or free-code are refused and store nothing",
+      "status": "PASS",
+      "ms": 1574,
+      "checks": [
+        {
+          "name": "awb add --effort high exits 0",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "hooks.json stores effort \"high\" on the hook",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "awb list prints the effort",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an unknown level for claude: refused with a useful message, exit 1",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "an unknown level for claude: stores nothing",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--runner cursor --effort high: refused with a useful message, exit 1",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--runner cursor --effort high: stores nothing",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--runner free-code --effort high: refused with a useful message, exit 1",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "--runner free-code --effort high: stores nothing",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "C9",
+      "name": "the installed claude, copilot and codex --help know --effort, --reasoning-effort and --config",
+      "status": "PASS",
+      "ms": 4993,
+      "checks": [
+        {
+          "name": "claude --help lists --effort",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "copilot --help lists --reasoning-effort",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "codex exec --help lists --config",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    }
+  ]
+}
