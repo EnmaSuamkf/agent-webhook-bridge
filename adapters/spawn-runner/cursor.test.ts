@@ -157,10 +157,23 @@ test("an aborted warm-up is stopped with its process group, and settles only onc
 		const controller = new AbortController();
 		const hook = { mode: "trigger", consumers: ["spawn:cursor"], workdir: dir } as never;
 		const done = warmupMcps(hook, dir, log, controller.signal);
+		// The fake writes its pid with `echo $$ > file`: the file exists before the pid is written into it,
+		// so wait for the digits, not for the file. An empty read would be pid 0, and kill(0, 0) always succeeds.
 		const pidFile = path.join(dir, "agent.pid");
-		for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 25));
-		assert.ok(fs.existsSync(pidFile), "the fake warm-up started");
-		const pid = Number(fs.readFileSync(pidFile, "utf8").trim());
+		const readPid = (): number => {
+			try {
+				const text = fs.readFileSync(pidFile, "utf8").trim();
+				return /^\d+$/.test(text) ? Number(text) : 0;
+			} catch {
+				return 0;
+			}
+		};
+		let pid = 0;
+		for (let i = 0; i < 200 && pid === 0; i++) {
+			pid = readPid();
+			if (pid === 0) await new Promise((r) => setTimeout(r, 25));
+		}
+		assert.ok(pid > 0, "the fake warm-up started and wrote its pid");
 
 		controller.abort();
 		const settled = await Promise.race([
