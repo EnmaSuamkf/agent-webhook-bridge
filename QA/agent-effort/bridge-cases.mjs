@@ -264,7 +264,9 @@ async function C4() {
 			const name = `c4-${runner}-${label}`
 			const run = await runAgent(name, consumer, { effort, sessionId })
 			checks.push(check(`${runner}, effort ${label}: arguments are the ones of today`, same(run.argv, expect(name)), JSON.stringify(run.argv)))
-			checks.push(check(`${runner}, effort ${label}: no effort in the arguments, no effort line in the log`, !run.argv.some((a) => a.includes('effort')) && effortNotes(run.log).length === 0, JSON.stringify(effortNotes(run.log))))
+			// Any line that mentions effort, not only the `# effort ignored` note: an absent effort must leave no trace.
+			const effortLines = run.log.split('\n').filter((l) => /effort/i.test(l))
+			checks.push(check(`${runner}, effort ${label}: no effort in the arguments, no line about effort in the log`, !run.argv.some((a) => a.includes('effort')) && effortLines.length === 0, JSON.stringify(effortLines)))
 		}
 	}
 	return checks
@@ -287,7 +289,8 @@ async function C5() {
 
 	const spaced = await runAgent('c5-claude-spaced', 'spawn:claude', { effort: 'high low "x"' })
 	checks.push(check('claude with spaces and quotes: no part of the value is in the arguments', same(spaced.argv, ROOT), JSON.stringify(spaced.argv)))
-	checks.push(check('claude with spaces and quotes: the run went on, and the log has one effort line', effortNotes(spaced.log).length === 1, JSON.stringify(effortNotes(spaced.log))))
+	const spacedNotes = effortNotes(spaced.log)
+	checks.push(check('claude with spaces and quotes: the run went on, and the log has one effort line naming claude', spacedNotes.length === 1 && spacedNotes[0].includes('claude'), JSON.stringify(spacedNotes)))
 	return checks
 }
 
@@ -365,7 +368,8 @@ function realBinary(name) {
 async function C9() {
 	const checks = []
 	const env = { ...process.env, HOME: userHome, CODEX_HOME: join(userHome, '.codex'), PATH: ORIGINAL_PATH }
-	const help = (label, name, args, needle) => {
+	// The flag must be listed as a whole token (not a prefix of another flag, such as --config-file), and the help must exit 0.
+	const help = (label, name, args, flag) => {
 		const path = realBinary(name)
 		if (!path) {
 			checks.push(check(`${label} --help: the CLI is installed`, false, `${name} is not on PATH`))
@@ -373,7 +377,8 @@ async function C9() {
 		}
 		const r = spawnSync(path, args, { env, encoding: 'utf8', timeout: 20000 })
 		const text = `${r.stdout ?? ''}${r.stderr ?? ''}`
-		checks.push(check(`${label} --help lists ${needle}`, text.includes(needle), `exit ${r.status}; ${text.slice(0, 200)}`))
+		const listed = new RegExp(`(^|[\\s,|])${flag}(?![\\w-])`, 'm').test(text)
+		checks.push(check(`${label} --help exits 0 and lists ${flag}`, r.status === 0 && listed, `exit ${r.status}; ${text.slice(0, 200)}`))
 	}
 	help('claude', 'claude', ['--help'], '--effort')
 	help('copilot', 'copilot', ['--help'], '--reasoning-effort')
