@@ -34,3 +34,20 @@ test("Codex only grants full access when explicitly selected", () => {
 		assert.ok(spawnArgs("test", undefined, mode).includes("workspace-write"));
 	assert.ok(spawnArgs("test", undefined, "bypassPermissions").includes("danger-full-access"));
 });
+
+test("codex effort is a -c override before resume and before --, new and resumed", () => {
+	assert.deepEqual(spawnArgs("go", undefined, undefined, undefined, "high"), [
+		"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "-c", 'model_reasoning_effort="high"', "--", "go",
+	]);
+	assert.deepEqual(spawnArgs("go", id, undefined, undefined, "high"), [
+		"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "-c", 'model_reasoning_effort="high"', "resume", id, "--", "go",
+	]);
+});
+
+test("codex without an effort is exactly the argv of today, and a non-level adds nothing", () => {
+	for (const effort of [undefined, "", "turbo", 'x" --sandbox "danger-full-access']) {
+		assert.deepEqual(spawnArgs("go", undefined, undefined, undefined, effort), [
+			"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--", "go",
+		]);
+	}
+});

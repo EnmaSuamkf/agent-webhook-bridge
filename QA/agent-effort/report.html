@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA report · Agent effort 1/3 · agent-webhook-bridge</title>
+<style>
+body { font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #1d1f23; margin: 0; background: #f7f8fa; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+header { background: #1d2a3a; color: #fff; padding: 24px; border-radius: 8px; }
+header h1 { margin: 0 0 6px; font-size: 22px; }
+.status { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; }
+.status.passed, .badge.pass, tr.pass td:last-child { background: #1f7a3d; color: #fff; }
+.status.failed, .badge.fail, tr.fail td:last-child { background: #b3261e; color: #fff; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; margin-right: 6px; }
+section { background: #fff; border: 1px solid #dde1e7; border-radius: 8px; padding: 16px 20px; margin: 18px 0; }
+h2 { margin-top: 32px; border-bottom: 2px solid #dde1e7; padding-bottom: 4px; }
+h3 { margin: 0 0 8px; font-size: 17px; }
+h4 { margin: 14px 0 6px; font-size: 14px; color: #4a5260; text-transform: uppercase; letter-spacing: .04em; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: #fff; }
+th, td { border: 1px solid #dde1e7; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+pre { white-space: pre-wrap; word-break: break-all; margin: 0; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+pre.argv { background: #f1f3f6; padding: 8px; border-radius: 6px; margin: 6px 0; }
+code { font: 12.5px ui-monospace, monospace; }
+.muted { color: #6b7280; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+dt { font-weight: 600; color: #4a5260; }
+dd { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>QA report · Agent effort 1/3 · agent-webhook-bridge (effort per hook, translated to each CLI's flag)</h1>
+<div><span class="status passed">PASSED</span> · planned 9 · executed 9 · passed 9 · failed 0</div>
+</header>
+
+<h2>Header</h2>
+<dl>
+<dt>Workflow</dt><dd>Agent effort 1/3 · agent-webhook-bridge (effort per hook, translated to each CLI's flag)</dd>
+<dt>Workflow ID</dt><dd><code>e1f0d46e-26f7-4002-a366-34580f23fae9</code></dd>
+<dt>Agent</dt><dd>Claude Code</dd>
+<dt>Model</dt><dd>claude-haiku-5-5</dd>
+<dt>Sandbox</dt><dd>host</dd>
+<dt>Folder</dt><dd>/home/lenovo/Documentos/agent-webhook-bridge</dd>
+<dt>Permissions</dt><dd>bypassPermissions</dd>
+<dt>Subagents</dt><dd>none</dd>
+<dt>Failure recovery</dt><dd>on in every step, with claude-opus-5-6</dd>
+<dt>Pipelines</dt><dd>git-checkout-base, npm-install, npm-test, git-pr, git-feature-branch, target-qa-stack, npm-serve-stop, git-merge</dd>
+<dt>Review</dt><dd>Codex gpt-6.3-astra, Read-only (step R1; fixes in step R2)</dd>
+<dt>ClickUp</dt><dd>task 1amrxayuu3w (workflow 1/3); epic 1amrxayuu3u</dd>
+<dt>Date</dt><dd>2026-12-23 (run finished 2026-12-23T17:05:22.234Z)</dd>
+<dt>Overall status</dt><dd><span class="status passed">PASSED</span></dd>
+</dl>
+
+<h2>Creation summary of the context</h2>
+<p>Workflow 1/3 of the program "Agent effort". Agent Claude Code, model claude-haiku-5-5, sandbox host, folder /home/lenovo/Documentos/agent-webhook-bridge, permissions bypassPermissions, no subagents. Failure recovery on in every step with claude-opus-5-6. No template; pipelines: git-checkout-base, npm-install, npm-test, git-pr, git-feature-branch, target-qa-stack, npm-serve-stop, git-merge. Review of the pull request: Codex gpt-6.3-astra, Read-only, its effort comes from the machine's Codex configuration. Sequential execution, because each module uses what the previous one delivers.</p>
+
+<h2>Tested environment</h2>
+<table>
+<thead><tr><th>Repository</th><th>Branch</th><th>SHA</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>agent-webhook-bridge (the working tree under test)</td><td>feat/agent-effort</td><td><code>5b88f64</code> (pushed; in sync with origin)</td><td>The product code is unchanged by this step. The QA script and this report are uncommitted.</td></tr>
+<tr><td>target/vendor/agent-webhook-bridge (the copy the QA stack runs)</td><td>feat/agent-effort</td><td><code>5b88f64</code></td><td>Clean; equal to origin/feat/agent-effort.</td></tr>
+<tr><td>target (the Target repository)</td><td>main</td><td><code>bf4063f</code></td><td>Read only in this step.</td></tr>
+</tbody>
+</table>
+<p><b>Ports.</b> The QA script starts its own broker on a free port that is never 8890, 8893, 8993 or 8994, with a temporary AWB_HOME and HOME. The QA stack (started by the target-qa-stack pipeline) runs a throwaway hub on 127.0.0.1:8993 and a broker on 127.0.0.1:8994; C7 reads the broker on 8994. The live broker (8890) and the live hub (8893) were not used, started, stopped or restarted.</p>
+<p><b>Runtime.</b> Node v24.21.0 on Linux. Command: <code>QA_AWB_URL=http://127.0.0.1:8994 node QA/agent-effort/bridge-cases.mjs</code>.</p>
+
+<h2>Coverage</h2>
+<table>
+<thead><tr><th>Case</th><th>What the context requires</th><th>Checks run</th><th>Result</th></tr></thead>
+<tbody>
+<tr class="pass"><td>C1</td><td>E1 claude: --effort &lt;level&gt; once, new and resumed.</td><td>3 of 3</td><td>PASS</td></tr>
+<tr class="pass"><td>C2</td><td>E1 copilot: --reasoning-effort &lt;level&gt; once, new and resumed.</td><td>3 of 3</td><td>PASS</td></tr>
+<tr class="pass"><td>C3</td><td>E1 codex: -c model_reasoning_effort=&quot;&lt;level&gt;&quot; before resume and before --, new and resumed.</td><td>3 of 3</td><td>PASS</td></tr>
+<tr class="pass"><td>C4</td><td>E1 absent or empty: the arguments of all five runners are unchanged; the log has no effort line.</td><td>20 of 20</td><td>PASS</td></tr>
+<tr class="pass"><td>C5</td><td>E1 not supported: cursor, free-code, an unknown level and a value with spaces or quotes add nothing; the run goes on; one log line naming the runner.</td><td>8 of 8</td><td>PASS</td></tr>
+<tr class="pass"><td>C6</td><td>E1 in Docker: the flag reaches the CLI arguments inside docker run (claude, copilot, codex).</td><td>3 of 3</td><td>PASS</td></tr>
+<tr class="pass"><td>C7</td><td>E2 capability: /health lists preflight, failure_kind and effort; also the QA stack when QA_AWB_URL is set.</td><td>2 of 2</td><td>PASS</td></tr>
+<tr class="pass"><td>C8</td><td>D2 awb side: awb add --effort stores the level and awb list shows it; a wrong level and cursor or free-code are refused with a useful message and store nothing.</td><td>9 of 9</td><td>PASS</td></tr>
+<tr class="pass"><td>C9</td><td>The installed claude, copilot and codex know the flags (--help only, no run).</td><td>3 of 3</td><td>PASS</td></tr>
+</tbody>
+</table>
+<p>Planned 9 · executed 9 · passed 9 · failed 0. A case passes only when every expected check ran and passed; the expected counts are in the script (EXPECTED) and in results.json (expectedChecks).</p>
+
+<h2>Cases</h2>
+<section id="C1">
+<h3><span class="badge pass">PASS</span> C1 · claude: --effort high once, for a new and a resumed session</h3>
+<p><b>Contract:</b> E1 claude: --effort &lt;level&gt; once, new and resumed.</p>
+<p><b>Checks:</b> executed 3 of 3 expected; passed 3. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Register hook c1-claude-new (runner claude, effort &quot;high&quot;) and submit one event with no session id.</li><li>Register hook c1-claude-resumed (same effort) and submit one event with the sessionid header of a claude session.</li><li>Count --effort in each recorded argv.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--effort&quot;,&quot;high&quot;]</pre>
+<pre class="argv">[&quot;--resume&quot;,&quot;qa-claude-session&quot;,&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--effort&quot;,&quot;high&quot;]</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>new session: argv is exactly -p go --output-format json --effort high</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--effort&quot;,&quot;high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>resumed session: argv is exactly --resume &lt;id&gt; ... --effort high</td><td><pre>[&quot;--resume&quot;,&quot;qa-claude-session&quot;,&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--effort&quot;,&quot;high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>--effort appears exactly once in each run</td><td><pre>--effort: 1 new, 1 resumed</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C2">
+<h3><span class="badge pass">PASS</span> C2 · copilot: --reasoning-effort high once, for a new and a resumed session</h3>
+<p><b>Contract:</b> E1 copilot: --reasoning-effort &lt;level&gt; once, new and resumed.</p>
+<p><b>Checks:</b> executed 3 of 3 expected; passed 3. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Register hook c2-copilot-new (runner copilot, effort &quot;high&quot;) and submit one event with no session id.</li><li>Register hook c2-copilot-resumed (same effort) and submit one event with a copilot session id.</li><li>Count --reasoning-effort in each recorded argv.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--session-id=a79f8272-57fe-4c6a-9963-1028ba50ae91&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;,&quot;--reasoning-effort&quot;,&quot;high&quot;]</pre>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--resume=6f1c2f0e-3b7a-4c55-9a39-0d6c1e8b7a42&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;,&quot;--reasoning-effort&quot;,&quot;high&quot;]</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>new session: copilot base, a fresh --session-id, read-only tools, then --reasoning-effort high</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--session-id=a79f8272-57fe-4c6a-9963-1028ba50ae91&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;,&quot;--reasoning-effort&quot;,&quot;high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>resumed session: argv is exactly --resume=&lt;id&gt; ... --reasoning-effort high</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--resume=6f1c2f0e-3b7a-4c55-9a39-0d6c1e8b7a42&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;,&quot;--reasoning-effort&quot;,&quot;high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>--reasoning-effort appears exactly once in each run</td><td><pre>--reasoning-effort: 1 new, 1 resumed</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C3">
+<h3><span class="badge pass">PASS</span> C3 · codex: -c model_reasoning_effort=&quot;high&quot; before resume and before --, new and resumed</h3>
+<p><b>Contract:</b> E1 codex: -c model_reasoning_effort=&quot;&lt;level&gt;&quot; before resume and before --, new and resumed.</p>
+<p><b>Checks:</b> executed 3 of 3 expected; passed 3. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Register hook c3-codex-new (runner codex, effort &quot;high&quot;) and submit one event with no session id.</li><li>Register hook c3-codex-resumed (same effort) and submit one event with a codex thread id.</li><li>Count -c in each recorded argv.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;-c&quot;,&quot;model_reasoning_effort=\&quot;high\&quot;&quot;,&quot;--&quot;,&quot;go&quot;]</pre>
+<pre class="argv">[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;-c&quot;,&quot;model_reasoning_effort=\&quot;high\&quot;&quot;,&quot;resume&quot;,&quot;01234567-aaaa-bbbb-cccc-0123456789ab&quot;,&quot;--&quot;,&quot;go&quot;]</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>new session: argv is exactly ... -c model_reasoning_effort=&quot;high&quot; -- go</td><td><pre>[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;-c&quot;,&quot;model_reasoning_effort=\&quot;high\&quot;&quot;,&quot;--&quot;,&quot;go&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>resumed session: argv is exactly ... -c model_reasoning_effort=&quot;high&quot; resume &lt;id&gt; -- go</td><td><pre>[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;-c&quot;,&quot;model_reasoning_effort=\&quot;high\&quot;&quot;,&quot;resume&quot;,&quot;01234567-aaaa-bbbb-cccc-0123456789ab&quot;,&quot;--&quot;,&quot;go&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>-c appears exactly once in each run</td><td><pre>-c: 1 new, 1 resumed</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C4">
+<h3><span class="badge pass">PASS</span> C4 · no effort: absent or empty leaves all five runners unchanged, and the log has no effort line</h3>
+<p><b>Contract:</b> E1 absent or empty: the arguments of all five runners are unchanged; the log has no effort line.</p>
+<p><b>Checks:</b> executed 20 of 20 expected; passed 20. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>For each runner (claude, copilot, codex, cursor, free-code) submit one event with the effort field absent.</li><li>For each runner submit one event with the effort field set to the empty string.</li><li>Check each argv is exactly the argv the runner gets today, with no effort token, and the run log has no line about effort.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre>
+<pre class="argv">[]</pre>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>claude, effort absent: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>claude, effort absent: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>claude, effort empty: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>4</td><td>claude, effort empty: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>5</td><td>copilot, effort absent: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--resume=6f1c2f0e-3b7a-4c55-9a39-0d6c1e8b7a42&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>6</td><td>copilot, effort absent: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>7</td><td>copilot, effort empty: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;--no-auto-update&quot;,&quot;--no-color&quot;,&quot;--no-ask-user&quot;,&quot;--resume=6f1c2f0e-3b7a-4c55-9a39-0d6c1e8b7a42&quot;,&quot;--available-tools=view,grep,glob&quot;,&quot;--deny-tool=write&quot;,&quot;--deny-tool=shell&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>8</td><td>copilot, effort empty: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>9</td><td>codex, effort absent: arguments are the ones of today</td><td><pre>[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;--&quot;,&quot;go&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>10</td><td>codex, effort absent: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>11</td><td>codex, effort empty: arguments are the ones of today</td><td><pre>[&quot;exec&quot;,&quot;--json&quot;,&quot;--skip-git-repo-check&quot;,&quot;--sandbox&quot;,&quot;read-only&quot;,&quot;--&quot;,&quot;go&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>12</td><td>codex, effort empty: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>13</td><td>cursor, effort absent: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--trust&quot;,&quot;--approve-mcps&quot;,&quot;--workspace&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c4-cursor-absent&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>14</td><td>cursor, effort absent: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>15</td><td>cursor, effort empty: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--trust&quot;,&quot;--approve-mcps&quot;,&quot;--workspace&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c4-cursor-empty&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>16</td><td>cursor, effort empty: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>17</td><td>free-code, effort absent: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--mode&quot;,&quot;json&quot;,&quot;--session&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/awb/sessions/qa-free.jsonl&quot;,&quot;--tools&quot;,&quot;read,grep,find,ls&quot;,&quot;--no-rag-server&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>18</td><td>free-code, effort absent: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>19</td><td>free-code, effort empty: arguments are the ones of today</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--mode&quot;,&quot;json&quot;,&quot;--session&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/awb/sessions/qa-free.jsonl&quot;,&quot;--tools&quot;,&quot;read,grep,find,ls&quot;,&quot;--no-rag-server&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>20</td><td>free-code, effort empty: no effort in the arguments, no line about effort in the log</td><td><pre>[]</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C5">
+<h3><span class="badge pass">PASS</span> C5 · not supported: cursor, free-code, an unknown level and spaces and quotes add nothing; the run goes on; one log line</h3>
+<p><b>Contract:</b> E1 not supported: cursor, free-code, an unknown level and a value with spaces or quotes add nothing; the run goes on; one log line naming the runner.</p>
+<p><b>Checks:</b> executed 8 of 8 expected; passed 8. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Submit to cursor with effort &quot;high&quot;: the arguments must not change and the run log must have exactly one effort line naming cursor.</li><li>Submit to free-code (resumed) with effort &quot;high&quot;: the same check, naming free-code.</li><li>Submit to claude with effort &quot;turbo&quot; (not a level of claude): the same check, naming claude.</li><li>Submit to claude with effort 'high low &quot;x&quot;' (spaces and quotes): no part of the value may reach the arguments; the log names claude.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--trust&quot;,&quot;--approve-mcps&quot;,&quot;--workspace&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c5-cursor-high&quot;]</pre>
+<pre class="argv">[&quot;# effort ignored for cursor: cursor has no effort flag; its effort goes in the model id&quot;]</pre>
+<pre class="argv">[&quot;-p&quot;,&quot;go&quot;,&quot;--mode&quot;,&quot;json&quot;,&quot;--session&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/awb/sessions/qa-free.jsonl&quot;,&quot;--tools&quot;,&quot;read,grep,find,ls&quot;,&quot;--no-rag-server&quot;]</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>cursor with high: arguments are unchanged</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--trust&quot;,&quot;--approve-mcps&quot;,&quot;--workspace&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c5-cursor-high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>cursor with high: the run went on, and the log has one effort line naming cursor</td><td><pre>[&quot;# effort ignored for cursor: cursor has no effort flag; its effort goes in the model id&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>free-code with high: arguments are unchanged</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--mode&quot;,&quot;json&quot;,&quot;--session&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/awb/sessions/qa-free.jsonl&quot;,&quot;--tools&quot;,&quot;read,grep,find,ls&quot;,&quot;--no-rag-server&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>4</td><td>free-code with high: the run went on, and the log has one effort line naming free-code</td><td><pre>[&quot;# effort ignored for free-code: free-code has no effort flag; its effort goes in the model id&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>5</td><td>claude with turbo: arguments are unchanged</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>6</td><td>claude with turbo: the run went on, and the log has one effort line naming claude</td><td><pre>[&quot;# effort ignored for claude: \&quot;turbo\&quot; is not one of low, medium, high, xhigh, max&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>7</td><td>claude with spaces and quotes: no part of the value is in the arguments</td><td><pre>[&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>8</td><td>claude with spaces and quotes: the run went on, and the log has one effort line naming claude</td><td><pre>[&quot;# effort ignored for claude: \&quot;high low \\\&quot;x\\\&quot;\&quot; is not one of low, medium, high, xhigh, max&quot;]</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C6">
+<h3><span class="badge pass">PASS</span> C6 · docker sandbox: the flag reaches the CLI arguments inside docker run, for claude, copilot and codex</h3>
+<p><b>Contract:</b> E1 in Docker: the flag reaches the CLI arguments inside docker run (claude, copilot, codex).</p>
+<p><b>Checks:</b> executed 3 of 3 expected; passed 3. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Submit to claude (new session, effort &quot;high&quot;) through a docker sandbox with image qa-agent-image.</li><li>Submit to copilot (resumed, effort &quot;high&quot;) through the same sandbox.</li><li>Submit to codex (resumed, effort &quot;high&quot;) through the same sandbox.</li><li>Check each recorded argv starts with run and that the CLI after the image carries the flag.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-new:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-new&quot;,&quot;-e&quot;,&quot;HOME=/tmp/awb-qa-bridge-cases-IaMByA/home&quot;,&quot;-w&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-n …</pre>
+<pre class="argv">[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-copilot-resumed:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-copilot-resumed&quot;,&quot;-e&quot;,&quot;HOME=/tmp/awb-qa-bridge-cases-IaMByA/home&quot;,&quot;-w&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c …</pre>
+<pre class="argv">[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-codex-resumed:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-codex-resumed&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/home/.codex:/tmp/awb-qa-bridge-cases-IaMByA/home/.codex&quot;, …</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>claude in docker: docker run, and the CLI after the image has --effort high</td><td><pre>[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-new:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-new&quot;,&quot;-e&quot;,&quot;HOME=/tmp/awb-qa-bridge-cases-IaMByA/home&quot;,&quot;-w&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-claude-new&quot;,&quot;qa-agent-image&quot;,&quot;claude&quot;,&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--effort&quot;,&quot;high&quot;]</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>copilot in docker: docker run, and the CLI after the image has --reasoning-effort high</td><td><pre>[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-copilot-resumed:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-copilot-resumed&quot;,&quot;-e&quot;,&quot;HOME=/tmp/awb-qa-bridge-cases-IaMByA/home&quot;,&quot;-w&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-copilot-resumed&quot;,&quot;qa-agent-image&quot;,&quot;copilot&quot;,&quot;-p&quot;,&quot;go&quot;,&quot;--output-format&quot;,&quot;json&quot;,&quot;--stream&quot;,&quot;off&quot;,&quot;- …</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>codex in docker: docker run, and the CLI after the image has -c model_reasoning_effort=&quot;high&quot; before resume</td><td><pre>[&quot;run&quot;,&quot;--rm&quot;,&quot;--init&quot;,&quot;--user&quot;,&quot;1000:1000&quot;,&quot;--memory&quot;,&quot;4g&quot;,&quot;--cpus&quot;,&quot;2&quot;,&quot;--pids-limit&quot;,&quot;512&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-codex-resumed:/tmp/awb-qa-bridge-cases-IaMByA/wd/c6-codex-resumed&quot;,&quot;-v&quot;,&quot;/tmp/awb-qa-bridge-cases-IaMByA/home/.codex:/tmp/awb-qa-bridge-cases-IaMByA/home/.codex&quot;,&quot;-e&quot;,&quot;HOME=/tmp/awb-qa-bridge-cases-IaMByA/home&quot;,&quot;-e&quot;,&quot;CODEX_HOME&quot;,&quot;-w&quot;,&quot;/tmp/awb-qa-bridge-cases-Ia …</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C7">
+<h3><span class="badge pass">PASS</span> C7 · /health lists preflight, failure_kind and effort (and the QA stack when QA_AWB_URL is set)</h3>
+<p><b>Contract:</b> E2 capability: /health lists preflight, failure_kind and effort; also the QA stack when QA_AWB_URL is set.</p>
+<p><b>Checks:</b> executed 2 of 2 expected; passed 2. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>GET /health of the QA script's own broker: ok, and capabilities exactly preflight, failure_kind, effort, in that order.</li><li>GET /health of the QA stack broker on 127.0.0.1:8994 (QA_AWB_URL): the same capabilities.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">GET http://127.0.0.1:41513/health -&gt; {&quot;ok&quot;:true,&quot;hooks&quot;:[&quot;c6-codex-resumed&quot;],&quot;capabilities&quot;:[&quot;preflight&quot;,&quot;failure_kind&quot;,&quot;effort&quot;]}</pre>
+<pre class="argv">GET http://127.0.0.1:8994/health -&gt; {&quot;ok&quot;:true,&quot;hooks&quot;:[],&quot;capabilities&quot;:[&quot;preflight&quot;,&quot;failure_kind&quot;,&quot;effort&quot;]}</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>/health: ok, and capabilities are preflight, failure_kind and effort, in that order</td><td><pre>GET http://127.0.0.1:41513/health -&gt; {&quot;ok&quot;:true,&quot;hooks&quot;:[&quot;c6-codex-resumed&quot;],&quot;capabilities&quot;:[&quot;preflight&quot;,&quot;failure_kind&quot;,&quot;effort&quot;]}</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>QA stack: /health lists the capabilities (QA_AWB_URL)</td><td><pre>GET http://127.0.0.1:8994/health -&gt; {&quot;ok&quot;:true,&quot;hooks&quot;:[],&quot;capabilities&quot;:[&quot;preflight&quot;,&quot;failure_kind&quot;,&quot;effort&quot;]}</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C8">
+<h3><span class="badge pass">PASS</span> C8 · awb add --effort high is stored and listed; a wrong level and cursor or free-code are refused and store nothing</h3>
+<p><b>Contract:</b> D2 awb side: awb add --effort stores the level and awb list shows it; a wrong level and cursor or free-code are refused with a useful message and store nothing.</p>
+<p><b>Checks:</b> executed 9 of 9 expected; passed 9. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Run the awb command with add --runner claude --effort high in a temporary AWB_HOME: exit 0 and hooks.json stores effort &quot;high&quot;.</li><li>Run awb list: it prints the effort line.</li><li>Run awb add --runner claude --effort turbo: exit 1, the message lists the levels, and hooks.json is byte-identical afterwards.</li><li>Run awb add --runner cursor --effort high: exit 1, the message says the effort goes in the model id, nothing stored.</li><li>Run awb add --runner free-code --effort high: exit 1, the same, nothing stored.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">$ awb add c8-ok --runner claude --effort high -&gt; exit 0</pre>
+<pre class="argv">$ awb list -&gt; Hook 'c8-ok' [trigger] consumers=spawn:claude | Effort:     high</pre>
+<pre class="argv">$ awb add c8-turbo --runner claude --effort turbo -&gt; exit 1; Invalid --effort 'turbo' for claude. Levels for claude: low, medium, high, xhigh, max.</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>awb add --effort high exits 0</td><td><pre>$ awb add c8-ok --runner claude --effort high -&gt; exit 0</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>hooks.json stores effort &quot;high&quot; on the hook</td><td><pre>hooks.json: &quot;c8-ok&quot;: {&quot;mode&quot;:&quot;trigger&quot;,&quot;consumers&quot;:[&quot;spawn:claude&quot;],&quot;secret&quot;:&quot;0ec6defc328dce6e4096dbad8d8b42fc92b6b3cc9b50cde3&quot;,&quot;effort&quot;:&quot;high&quot;}</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>awb list prints the effort</td><td><pre>$ awb list -&gt; Hook 'c8-ok' [trigger] consumers=spawn:claude | Effort:     high</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>4</td><td>an unknown level for claude: refused with a useful message, exit 1</td><td><pre>$ awb add c8-turbo --runner claude --effort turbo -&gt; exit 1; Invalid --effort 'turbo' for claude. Levels for claude: low, medium, high, xhigh, max.</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>5</td><td>an unknown level for claude: stores nothing</td><td><pre>hooks.json unchanged (302 bytes)</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>6</td><td>--runner cursor --effort high: refused with a useful message, exit 1</td><td><pre>$ awb add c8-cursor --runner cursor --effort high -&gt; exit 1; Refused: cursor takes no effort flag. Put the effort in the model id instead, for example --model 'claude-opus-4-8[effort=high]'.</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>7</td><td>--runner cursor --effort high: stores nothing</td><td><pre>hooks.json unchanged (302 bytes)</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>8</td><td>--runner free-code --effort high: refused with a useful message, exit 1</td><td><pre>$ awb add c8-free --runner free-code --effort high -&gt; exit 1; Refused: free-code takes no effort flag. Put the effort in the model id instead, for example --model '&lt;model-id&gt;[effort=high]'.</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>9</td><td>--runner free-code --effort high: stores nothing</td><td><pre>hooks.json unchanged (302 bytes)</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+<section id="C9">
+<h3><span class="badge pass">PASS</span> C9 · the installed claude, copilot and codex --help know --effort, --reasoning-effort and --config</h3>
+<p><b>Contract:</b> The installed claude, copilot and codex know the flags (--help only, no run).</p>
+<p><b>Checks:</b> executed 3 of 3 expected; passed 3. The case passes only when every expected check ran and passed.</p>
+<h4>Steps</h4>
+<ol><li>Run the installed claude --help (from a temporary HOME, help only): exit 0 and --effort listed as a whole flag.</li><li>Run the installed copilot --help: exit 0 and --reasoning-effort listed as a whole flag.</li><li>Run the installed codex exec --help: exit 0 and --config listed as a whole flag.</li></ol>
+<h4>Recorded arguments (excerpt)</h4>
+<pre class="argv">$ /home/lenovo/.local/bin/claude --help -&gt; exit 0; Usage: claude [options] [command] [prompt]
+
+Claude Code - starts an interactive session by default, use -p/--print for
+non-interactive output
+
+Arguments:
+  prompt                                Your p</pre>
+<pre class="argv">$ /home/lenovo/.nvm/versions/node/v24.21.0/bin/copilot --help -&gt; exit 0; Usage: copilot [OPTIONS] [COMMAND]
+
+GitHub Copilot CLI - An AI-powered coding assistant.
+
+Start an interactive session to chat with Copilot, or use -p/--prompt for
+non-interactive scripting. Copilot c</pre>
+<pre class="argv">$ /home/lenovo/.nvm/versions/node/v24.21.0/bin/codex exec --help -&gt; exit 0; Run Codex non-interactively
+
+Usage: codex exec [OPTIONS] [PROMPT]
+       codex exec [OPTIONS] &lt;COMMAND&gt; [ARGS]
+
+Commands:
+  resume  Resume a previous session by id or pick the most recent with --last
+</pre>
+<h4>Expected, actual and result</h4>
+<table><thead><tr><th>#</th><th>Expected</th><th>Actual (recorded)</th><th>Result</th></tr></thead><tbody>
+<tr class="pass"><td>1</td><td>claude --help exits 0 and lists --effort</td><td><pre>$ /home/lenovo/.local/bin/claude --help -&gt; exit 0; Usage: claude [options] [command] [prompt]
+
+Claude Code - starts an interactive session by default, use -p/--print for
+non-interactive output
+
+Arguments:
+  prompt                                Your p</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>2</td><td>copilot --help exits 0 and lists --reasoning-effort</td><td><pre>$ /home/lenovo/.nvm/versions/node/v24.21.0/bin/copilot --help -&gt; exit 0; Usage: copilot [OPTIONS] [COMMAND]
+
+GitHub Copilot CLI - An AI-powered coding assistant.
+
+Start an interactive session to chat with Copilot, or use -p/--prompt for
+non-interactive scripting. Copilot c</pre></td><td>PASS</td></tr>
+<tr class="pass"><td>3</td><td>codex exec --help exits 0 and lists --config</td><td><pre>$ /home/lenovo/.nvm/versions/node/v24.21.0/bin/codex exec --help -&gt; exit 0; Run Codex non-interactively
+
+Usage: codex exec [OPTIONS] [PROMPT]
+       codex exec [OPTIONS] &lt;COMMAND&gt; [ARGS]
+
+Commands:
+  resume  Resume a previous session by id or pick the most recent with --last
+</pre></td><td>PASS</td></tr>
+</tbody></table>
+</section>
+
+<h2>QA data created and deleted</h2>
+<table>
+<thead><tr><th>Data</th><th>Created</th><th>Deleted</th></tr></thead>
+<tbody>
+<tr><td>Temporary folder <code>awb-qa-bridge-cases-*</code> under the system temp directory</td><td>yes, at the start of the run</td><td>yes, at the end (checked: 0 left)</td></tr>
+<tr><td>Temporary AWB_HOME of the broker: hooks.json with invented hook entries (secret "qa-secret"), events database, run logs, session files, lock files</td><td>yes</td><td>yes (inside the folder above)</td></tr>
+<tr><td>Temporary AWB_HOME of the awb command (C8)</td><td>yes</td><td>yes (inside the folder above)</td></tr>
+<tr><td>Temporary HOME (C9 and the broker)</td><td>yes</td><td>yes (inside the folder above)</td></tr>
+<tr><td>Fake CLIs claude, copilot, codex, agent, free-code, docker (record their argv; print a marker)</td><td>yes</td><td>yes (inside the folder above)</td></tr>
+<tr><td>Per-hook workdirs with argv files</td><td>yes</td><td>yes (inside the folder above)</td></tr>
+<tr><td>QA script's own broker process</td><td>yes (free port)</td><td>yes, stopped by PID at the end; leftover processes: 0</td></tr>
+<tr><td>Data on the QA stack (8993 and 8994)</td><td>none: C7 only reads /health</td><td>not applicable</td></tr>
+<tr><td>results.json and report.html</td><td>yes (kept, as the step asks)</td><td>not applicable</td></tr>
+</tbody>
+</table>
+
+<h2>Settings touched (before, during, restored)</h2>
+<p>The hashes are sha256, first 16 characters, taken before the first QA run of this step and after the last one.</p>
+<table>
+<thead><tr><th>File</th><th>Before</th><th>After</th><th>Changed by the QA?</th><th>Restored by this step?</th></tr></thead>
+<tbody>
+<tr><td>~/.claude/settings.json</td><td><code>5c64b6341acb8aa7</code></td><td><code>5c64b6341acb8aa7</code></td><td>no</td><td>not needed (unchanged)</td></tr>
+<tr><td>~/.claude.json</td><td><code>7619191bb3d97f16</code></td><td><code>7619191bb3d97f16</code></td><td>no</td><td>not needed (unchanged)</td></tr>
+<tr><td>~/.codex/config.toml</td><td><code>b63ae9d276507860</code></td><td><code>b63ae9d276507860</code></td><td>no</td><td>not needed (unchanged)</td></tr>
+<tr><td>~/.cursor/cli-config.json</td><td><code>80d52625d8613616</code></td><td><code>80d52625d8613616</code></td><td>no</td><td>not needed (unchanged)</td></tr>
+<tr><td>~/.target/config.json</td><td><code>70dc9da2b6b8297f</code></td><td><code>70dc9da2b6b8297f</code></td><td>no</td><td>not needed (unchanged)</td></tr>
+<tr><td>~/.agent-webhook-bridge/hooks.json (live bridge)</td><td><code>32418441d85ffbec</code></td><td><code>fb5b5d67fe02df77</code></td><td>no: the QA does not write this path (it writes only under its temporary folders); the writer of the 18:02:07 change was not identified</td><td>not modified or restored by this step; left as found</td></tr>
+</tbody>
+</table>
+<p>The live bridge hooks file changed while this step ran (18:02:07). This QA does not write it: the broker and the awb command both get AWB_HOME pointing at its temporary folder. This step did not modify that file, and the writer was not identified. Its owner should confirm the change is expected.</p>
+
+<h2>Fixes made during QA</h2>
+<ol>
+<li><b>QA script completeness (test code, no product change).</b> Each check now records what it saw (<code>actual</code>), whether it passed or not. Each case declares how many checks it must run, and fails if it runs fewer; this closes the gap where a skipped check could still show PASS. Results now record <code>executed</code>. C6 now requires <code>docker run</code> for copilot and codex as well as claude. The count checks of C1 to C3 now record their counts; C7 to C9 now record the request or command they ran, so every case has an argument excerpt.</li>
+<li><b>Mutation check (scratch copies, not in the repository).</b> Breaking the awb refusal makes C8 fail; removing the cursor effort note makes C5 fail; dropping effort from the capabilities makes C7 fail. Each run printed <code>failed=1</code>.</li>
+<li><b>Product code.</b> No bug was found in this run; nothing in the bridge was changed by this step.</li>
+</ol>
+
+<h2>Manual tests the operator can run</h2>
+<ol>
+<li><code>curl -s http://127.0.0.1:8994/health</code> on the QA stack: the answer lists <code>effort</code> after <code>preflight</code> and <code>failure_kind</code>.</li>
+<li>In a scratch folder with its own <code>AWB_HOME</code>: <code>node cli/awb.ts add demo --runner claude --effort high</code>, then <code>node cli/awb.ts list</code>; it shows <code>Effort: high</code>.</li>
+<li><code>node cli/awb.ts add demo2 --runner claude --effort turbo</code>: refused, message lists the claude levels, no hook stored.</li>
+<li><code>node cli/awb.ts add demo3 --runner cursor --effort high</code>: refused, message says the effort goes in the model id, with the Cursor example.</li>
+<li>With the claude CLI installed, a hook with <code>"effort": "high"</code> run once (costs one real claude run): the run log's header line shows <code>--effort high</code>. Skip this if you do not want to spend quota.</li>
+<li>The live broker on 8890 was started before this branch (17:10), so its <code>/health</code> does not list <code>effort</code> yet. That needs a restart, which the contract reserves for the merge; this QA does not need it.</li>
+</ol>
+
+<footer class="muted"><p>Generated from results.json (2026-12-23T17:05:22.234Z). The report is one file: inline styles only, no scripts, no external resources.</p></footer>
+</main>
+</body>
+</html>

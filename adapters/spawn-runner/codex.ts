@@ -5,12 +5,13 @@ import { finished } from "node:stream/promises";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { effortLevel, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 import { codexUsageLimit } from "./usage-limit.ts";
 
-export function spawnArgs(prompt: string, session: string | undefined, permissions?: PermissionMode, model?: string) {
+export function spawnArgs(prompt: string, session: string | undefined, permissions?: PermissionMode, model?: string, effort?: string) {
 	if (session && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session)) throw new Error("Invalid Codex thread id");
 	const writable = permissions === "acceptEdits" || permissions === "auto" || permissions === "dontAsk";
+	const level = effortLevel("codex", effort);
 	return [
 		"exec",
 		"--json",
@@ -18,6 +19,8 @@ export function spawnArgs(prompt: string, session: string | undefined, permissio
 		"--sandbox",
 		permissions === "bypassPermissions" ? "danger-full-access" : writable ? "workspace-write" : "read-only",
 		...(model ? ["--model", model] : []),
+		// A config override, so it sits before `resume` and before the `--` that ends the options.
+		...(level ? ["-c", `model_reasoning_effort="${level}"`] : []),
 		...(session ? ["resume", session] : []),
 		"--",
 		prompt,
@@ -50,7 +53,7 @@ export async function runCodex(
 	const session = event.headers.sessionid;
 	const mode = session ? "resume" : "new";
 	const cwd = hook.workdir ?? process.cwd();
-	const args = spawnArgs(renderPrompt(hook, event), session, hook.permissionMode, hook.model);
+	const args = spawnArgs(renderPrompt(hook, event), session, hook.permissionMode, hook.model, hook.effort);
 	if (hook.sandbox) {
 		const home = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
 		hook = {
@@ -65,6 +68,7 @@ export async function runCodex(
 	const run = wrapForSandbox("codex", args, hook);
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const file = path.join(logsDir(), event.hook + "-" + Date.now() + ".log");
+	noteEffort("codex", hook.effort, file);
 	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, file, onSpawn, onStarted, run.env, gate);
 	const stream = fs.createWriteStream(file, { flags: "a" });
 	const result = await runHidden(run.args, run.binary, cwd, mode, file, stream, onSpawn, onStarted, run.env, gate);

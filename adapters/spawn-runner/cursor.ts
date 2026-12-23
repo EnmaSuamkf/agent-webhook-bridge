@@ -37,7 +37,7 @@ import * as path from "node:path";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, modelArgs, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "agent";
 
@@ -217,6 +217,8 @@ export async function runCursor(
 
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const logFile = path.join(logsDir(), `${event.hook}-${Date.now()}.log`);
+	// Cursor takes no effort flag: a hook's effort goes in the model id. The note says so; the argv is unchanged.
+	noteEffort("cursor", hook.effort, logFile);
 
 	const run = wrapForSandbox(BINARY, args, hook);
 

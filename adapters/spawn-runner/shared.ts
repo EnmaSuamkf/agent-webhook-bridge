@@ -13,7 +13,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Writable } from "node:stream";
-import { bridgeDir, type HookConfig } from "../../broker/config.ts";
+import { bridgeDir, EFFORT_LEVELS, type EffortRunner, type HookConfig } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 
 /**
@@ -180,6 +180,42 @@ const PLUMBING_FIELDS = ["callbackUrl", "startedCallbackUrl", "jobId", "prefligh
 /** `--model <id>` as two argv items when `model` is a non-empty string, else nothing (the CLI's default model). */
 export function modelArgs(model: string | undefined): string[] {
 	return model ? ["--model", model] : [];
+}
+
+/**
+ * The level a hook's `effort` passes to `runner`'s CLI: the value itself when
+ * the runner's row of EFFORT_LEVELS lists it, otherwise nothing. The only way an
+ * effort reaches a command line, so a value outside the table never does.
+ */
+export function effortLevel(runner: EffortRunner, effort: string | null | undefined): string | undefined {
+	return typeof effort === "string" && EFFORT_LEVELS[runner].includes(effort) ? effort : undefined;
+}
+
+/**
+ * The run-log line for an effort the run cannot use: the runner takes no effort
+ * flag, or the value is not one of its levels. Undefined when the hook asked for
+ * no effort (absent or empty) or the level is usable. One line, always: the
+ * value is JSON-quoted, which escapes any newline it carries.
+ */
+export function effortNote(runner: EffortRunner, effort: string | null | undefined): string | undefined {
+	if (effort === undefined || effort === null || effort === "") return undefined;
+	if (effortLevel(runner, effort) !== undefined) return undefined;
+	const levels = EFFORT_LEVELS[runner];
+	const reason =
+		levels.length === 0
+			? `${runner} has no effort flag; its effort goes in the model id`
+			: `${JSON.stringify(clip(String(effort), 64))} is not one of ${levels.join(", ")}`;
+	return `# effort ignored for ${runner}: ${reason}\n`;
+}
+
+/** Appends `effortNote` to the run log when there is one. Call it before the log stream opens, so the line comes first. */
+export function noteEffort(runner: EffortRunner, effort: string | null | undefined, logFile: string): void {
+	const note = effortNote(runner, effort);
+	if (note) fs.appendFileSync(logFile, note);
+}
+
+function clip(text: string, max: number): string {
+	return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 export function renderPrompt(hook: HookConfig, event: WebhookEvent): string {

@@ -32,3 +32,27 @@ test("spawnArgs omits --model when unset or empty", () => {
 		for (const m of [undefined, ""]) assert.equal(spawnArgs("hi", "json", sid, "plan", m).includes("--model"), false);
 	}
 });
+
+test("spawnArgs passes --effort as two argv items on new and resumed runs", () => {
+	assert.deepEqual(spawnArgs("go", "json", undefined, undefined, undefined, "high"), ["-p", "go", "--output-format", "json", "--effort", "high"]);
+	assert.deepEqual(spawnArgs("go", "json", "sid-1", undefined, undefined, "high"), [
+		"--resume", "sid-1", "-p", "go", "--output-format", "json", "--effort", "high",
+	]);
+	assert.equal(spawnArgs("go", "json", "sid-1", "acceptEdits", "claude-opus-4-5", "max").filter((a) => a === "--effort").length, 1);
+});
+
+test("spawnArgs without an effort (absent or empty) is exactly the argv of today", () => {
+	for (const effort of [undefined, ""]) {
+		assert.deepEqual(spawnArgs("go", "json", undefined, undefined, undefined, effort), ["-p", "go", "--output-format", "json"]);
+		assert.deepEqual(spawnArgs("go", "json", "sid-1", "plan", "claude-opus-4-5", effort), [
+			"--resume", "sid-1", "-p", "go", "--output-format", "json", "--permission-mode", "plan", "--model", "claude-opus-4-5",
+		]);
+	}
+});
+
+test("spawnArgs adds no --effort for a value that is not one of claude's levels", () => {
+	for (const effort of ["turbo", "High", "high low", 'say "hi"', "high\n--dangerous"]) {
+		const args = spawnArgs("go", "json", undefined, undefined, undefined, effort);
+		assert.deepEqual(args, ["-p", "go", "--output-format", "json"], effort);
+	}
+});

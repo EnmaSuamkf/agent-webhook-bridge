@@ -8,6 +8,8 @@ import * as crypto from "node:crypto";
 import { startBroker } from "../broker/daemon.ts";
 import {
 	type BridgeConfig,
+	EFFORT_LEVELS,
+	type EffortRunner,
 	type HookConfig,
 	type HookMode,
 	loadConfig,
@@ -50,7 +52,15 @@ Commands:
                                           (cwd + /tmp); bypassPermissions→--allow-all.
     --model <id>                         Model id for spawned runs, passed as --model <id>.
                                           Unset (or empty) = the CLI's default model.
-    --visible                            Run the spawned agent (claude, free-code, cursor, codex or copilot) in a visible
+    --effort <level>                     Reasoning effort for spawned runs: --effort (claude),
+                                          --reasoning-effort (copilot), -c model_reasoning_effort (codex).
+                                          Levels, claude and codex: ${EFFORT_LEVELS.claude.join(", ")}.
+                                          Levels, copilot: ${EFFORT_LEVELS.copilot.join(", ")}.
+                                          Unset (or empty) = the CLI's default. Checked against every
+                                          spawn runner of the hook. cursor and free-code take no effort
+                                          flag: put the effort in the model id, e.g.
+                                          --model 'claude-opus-4-8[effort=high]'.
+    --visible                           Run the spawned agent (claude, free-code, cursor, codex or copilot) in a visible
                                           gnome-terminal window (streams live, closes when done)
                                           instead of hidden. Falls back to hidden if
                                           gnome-terminal isn't installed.
@@ -81,6 +91,29 @@ function flagValues(args: string[], flag: string): string[] {
 	return out;
 }
 
+/**
+ * Why `--effort <level>` cannot be stored on a hook with these consumers, or null
+ * when every spawn runner of the hook takes the level. Each runner is checked
+ * against its own row of EFFORT_LEVELS, the same table the adapters use.
+ */
+function effortProblem(effort: string, consumers: string[]): string | null {
+	const runners = (Object.keys(EFFORT_LEVELS) as EffortRunner[]).filter((r) => consumers.includes(`spawn:${r}`));
+	if (runners.length === 0) {
+		return "--effort applies to a spawned run, and this hook has no spawn:<runner> consumer. Add one with --runner claude|codex|copilot, or leave --effort out.";
+	}
+	for (const runner of runners) {
+		const levels = EFFORT_LEVELS[runner];
+		if (levels.length === 0) {
+			const example = runner === "cursor" ? "claude-opus-4-8[effort=high]" : "<model-id>[effort=high]";
+			return `Refused: ${runner} takes no effort flag. Put the effort in the model id instead, for example --model '${example}'.`;
+		}
+		if (!levels.includes(effort)) {
+			return `Invalid --effort '${effort}' for ${runner}. Levels for ${runner}: ${levels.join(", ")}.`;
+		}
+	}
+	return null;
+}
+
 function describeHook(name: string, hook: HookConfig, cfg: BridgeConfig): string {
 	const url = `http://${cfg.host}:${cfg.port}/hook/${encodeURIComponent(name)}`;
 	const publicUrl = cfg.publicBaseUrl
@@ -95,6 +128,7 @@ function describeHook(name: string, hook: HookConfig, cfg: BridgeConfig): string
 		hook.workdir ? `Workdir:    ${hook.workdir}` : "",
 		hook.permissionMode ? `Permission: ${hook.permissionMode}` : "",
 		hook.model ? `Model:      ${hook.model}` : "",
+		hook.effort ? `Effort:     ${hook.effort}` : "",
 		// Names only: a `NAME=value` entry holds a secret that must not echo to a terminal or scrollback.
 		hook.sandbox?.env?.length ? `Sandbox env: ${hook.sandbox.env.map((e) => e.split("=")[0]).join(", ")}` : "",
 		hook.visible ? "Visible:    yes (gnome-terminal)" : "",
@@ -151,6 +185,15 @@ async function main(): Promise<void> {
 		}
 		const permissionMode = permissionModeArg as PermissionMode | undefined;
 		const model = flagValue(rest, "--model")?.trim();
+		const effortAt = rest.indexOf("--effort");
+		if (effortAt !== -1 && effortAt === rest.length - 1) {
+			console.error(
+				`--effort needs a level. Claude and codex: ${EFFORT_LEVELS.claude.join(", ")}. Copilot: ${EFFORT_LEVELS.copilot.join(", ")}.`,
+			);
+			process.exitCode = 1;
+			return;
+		}
+		const effort = effortAt === -1 ? undefined : rest[effortAt + 1].trim();
 		const visible = rest.includes("--visible");
 		const runnerArg = flagValue(rest, "--runner");
 		const VALID_RUNNERS = ["claude", "free-code", "cursor", "copilot", "codex"] as const;
@@ -166,16 +209,27 @@ async function main(): Promise<void> {
 		// --queue hooks, whose default consumer stays "queue".
 		const defaultConsumers =
 			mode === "trigger" ? [`spawn:${runner ?? "claude"}`] : ["queue"];
+		const hookConsumers = consumers.length > 0 ? consumers : defaultConsumers;
+		// Refused before anything is written: a wrong level, or a runner without levels, stores nothing.
+		if (effort) {
+			const problem = effortProblem(effort, hookConsumers);
+			if (problem) {
+				console.error(problem);
+				process.exitCode = 1;
+				return;
+			}
+		}
 
 		const hook: HookConfig = {
 			mode,
-			consumers: consumers.length > 0 ? consumers : defaultConsumers,
+			consumers: hookConsumers,
 			...(secret ? { secret } : {}),
 			...(hmacSecret ? { hmacSecret } : {}),
 			...(promptTemplate ? { promptTemplate } : {}),
 			...(workdir ? { workdir } : {}),
 			...(permissionMode ? { permissionMode } : {}),
 			...(model ? { model } : {}),
+			...(effort ? { effort } : {}),
 			...(visible ? { visible } : {}),
 		};
 		cfg.hooks[name] = hook;

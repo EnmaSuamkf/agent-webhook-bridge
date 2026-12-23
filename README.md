@@ -16,6 +16,7 @@ This is phase 1 of the roadmap (see [`PLAN.md`](PLAN.md)): broker + spawn adapte
 - [Installation](#installation)
 - [Quickstart](#quickstart)
 - [Registering a hook](#registering-a-hook)
+- [Reasoning effort (`effort`)](#reasoning-effort-effort)
 - [New session vs. resuming (`sessionId`)](#new-session-vs-resuming-sessionid)
 - [Result callback (`callbackUrl`)](#result-callback-callbackurl)
 - [Started callback (`startedCallbackUrl`) and workdir serialization](#started-callback-startedcallbackurl-and-workdir-serialization)
@@ -114,8 +115,53 @@ Prompt:     A CI build failed. Log:\n\n{{payload}}\n\nInvestigate the cause.
 | `--workdir <dir>` | `cwd` of the spawned process. It's also the key that serializes runs: two events with the same `workdir` never run in parallel on the same repo — the lock (`flock`) is held by the spawned process itself, so it survives a broker restart. See [Started callback and workdir serialization](#started-callback-startedcallbackurl-and-workdir-serialization). |
 | `--secret <s>` / `--hmac-secret <s>` | Authentication. If you don't provide either, a random one is generated. With `--hmac-secret` the caller signs the raw body instead of sending the secret in a header. |
 | `--permission-mode <mode>` | For `--runner claude` this is passed straight through as claude's `--permission-mode` (`acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk`, `plan`). For `--runner free-code` it's mapped to that adapter's `--tools` flag (see [Permissions in headless mode](#permissions-in-headless-mode)). Without this, headless runs can't write or edit anything. |
-| `--model <id>` | Optional model id for spawned runs, stored as `model` on the hook in `hooks.json`. Every spawn (new and resumed) of every runner (`claude`, `free-code`, `cursor`, `copilot`) passes it as `--model <id>` (two separate argv items). Omit it, or pass an empty value, and no `--model` flag is added, so the CLI's default model is used. The id is not validated by AWB; an unknown id makes the CLI fail and the run reports its stderr as usual. Cursor's parameterized form (`id[context=1m]`) is not supported; use a plain id. Example: `awb add worker --model claude-opus-4-5`. |
+| `--model <id>` | Optional model id for spawned runs, stored as `model` on the hook in `hooks.json`. Every spawn (new and resumed) of every runner (`claude`, `free-code`, `cursor`, `copilot`) passes it as `--model <id>` (two separate argv items). Omit it, or pass an empty value, and no `--model` flag is added, so the CLI's default model is used. The id is not validated by AWB; an unknown id makes the CLI fail and the run reports its stderr as usual. Cursor's parameterized form (`id[context=1m]`) is not supported; use a plain id. The `[effort=…]` suffix is different: Cursor takes the reasoning effort that way, see [Reasoning effort](#reasoning-effort-effort). Example: `awb add worker --model claude-opus-4-5`. |
+| `--effort <level>` | Optional reasoning effort for spawned runs, stored as `effort` on the hook. Passed to the CLI as `--effort <level>` (`claude`), `--reasoning-effort <level>` (`copilot`) or `-c model_reasoning_effort="<level>"` (`codex`). The levels of each runner, and what happens with the others, are in [Reasoning effort](#reasoning-effort-effort). Omit it, or pass an empty value, and no flag is added. Example: `awb add worker --runner claude --effort high`. |
 | `--visible` | Runs the spawned agent (`claude` or `free-code`) in a visible gnome-terminal window instead of hidden (see [Visible mode](#visible-mode)). |
+
+### Reasoning effort (`effort`)
+
+A hook's `effort` sets how much the spawned agent reasons. It sits next to `model` in `hooks.json`, and `awb add --effort <level>` writes it. Absent or empty means the CLI's own default, exactly as before: the command is then identical to the one without the field.
+
+| Runner | Flag AWB adds, new and resumed sessions | Levels it takes |
+|---|---|---|
+| `claude` | `--effort <level>` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `codex` | `-c model_reasoning_effort="<level>"`, placed before `resume` and before `--` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `copilot` | `--reasoning-effort <level>` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `cursor`, `free-code` | none | none (see below) |
+
+The flag is added the same way inside a `sandbox` (Docker) run, because the sandbox wraps the same arguments. Only a level from the table above ever reaches a command line.
+
+#### Why Cursor and free-code take the effort in the model id
+
+Cursor and free-code do not have an effort flag. Their CLIs take the effort inside the model id, and the parameter's name changes from model to model, so AWB cannot name it. Give the hook a model id that already carries the effort, and add that id as a custom model. For Cursor the id looks like `claude-opus-4-8[effort=high]`:
+
+```bash
+awb add worker --runner cursor --model 'claude-opus-4-8[effort=high]'
+```
+
+free-code takes it in the model id too; the exact form depends on the model, so check it with your free-code install before you use it.
+
+#### What happens with an unknown level
+
+A value that the runner does not take (`turbo` for `claude`, say), and any value on `cursor` or `free-code`, does not stop the run. The agent starts without an effort flag, and the run log gets one line that names the runner:
+
+```
+# effort ignored for claude: "turbo" is not one of low, medium, high, xhigh, max
+```
+
+`awb add` refuses such a value before anything is stored, so this line only appears when `hooks.json` was edited by hand.
+
+#### Setting it with `awb add`
+
+`awb add <name> --runner claude --effort high` stores `"effort": "high"`, and `awb list` shows it as `Effort:`. The level is checked against every spawn runner of the hook (its `--runner`, or its `spawn:<runner>` consumers) before anything is written:
+
+- a level that the runner does not take is refused, and the message lists that runner's levels;
+- `--effort` with `cursor` or `free-code` is refused, with the model-id example above;
+- a queue-only hook has no runner, so `--effort` is refused there as well;
+- `--effort ''` is the same as leaving the option out.
+
+A refused call writes nothing to `hooks.json`.
 
 ### The `curl` body is yours, not a fixed format
 
@@ -693,12 +739,14 @@ awb events ci-failures
 `GET /health` answers with the hooks and the features this broker supports:
 
 ```json
-{"ok":true,"hooks":["mesh-worker"],"capabilities":["preflight","failure_kind"]}
+{"ok":true,"hooks":["mesh-worker"],"capabilities":["preflight","failure_kind","effort"]}
 ```
 
 `preflight` means the `preflightUrl` check and the `notStarted` result are supported;
-`failure_kind` means the `failure` field is. A caller that needs either should check for it,
-and should treat a bridge whose `/health` has no `capabilities` field as having neither.
+`failure_kind` means the `failure` field is; `effort` means a hook's `effort` is passed to the
+spawned CLI (see [Reasoning effort](#reasoning-effort-effort)). A caller that needs one of them
+should check for it. A bridge without `effort` in the list ignores `effort` in `hooks.json`, and
+a bridge whose `/health` has no `capabilities` field has none of the three.
 
 ## Security
 
@@ -764,7 +812,7 @@ it's what the demo agent in [`PLAN.md §4.3`](PLAN.md) maps to once you swap `--
 | Command | What it does |
 |---|---|
 | `awb start` | Runs the broker in the foreground. |
-| `awb add <name> [options]` | Registers a new hook (see [Registering a hook](#registering-a-hook)). `--runner <claude\|free-code>` picks which CLI a trigger hook spawns. |
+| `awb add <name> [options]` | Registers a new hook (see [Registering a hook](#registering-a-hook)). `--runner <claude\|free-code>` picks which CLI a trigger hook spawns. `--effort <level>` sets the reasoning effort, checked against the runner's levels (see [Reasoning effort](#reasoning-effort-effort)). |
 | `awb rm <name>` | Removes a hook. |
 | `awb list` | Lists all registered hooks. |
 | `awb url <name>` | Shows the URL and auth header for a hook. |

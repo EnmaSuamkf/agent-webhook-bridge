@@ -43,7 +43,7 @@ import * as path from "node:path";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, modelArgs, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, effortLevel, modelArgs, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 
 const BINARY = "copilot";
 
@@ -90,8 +90,10 @@ export function spawnArgs(
 	permissionMode: PermissionMode | undefined,
 	outputFormat: "text" | "json",
 	model?: string,
+	effort?: string,
 ): string[] {
 	void workdir;
+	const level = effortLevel("copilot", effort);
 	return [
 		"-p",
 		prompt,
@@ -105,6 +107,7 @@ export function spawnArgs(
 		sessionId ? `--resume=${sessionId}` : `--session-id=${crypto.randomUUID()}`,
 		...permissionArgs(permissionMode),
 		...modelArgs(model),
+		...(level ? ["--reasoning-effort", level] : []),
 	];
 }
 
@@ -181,10 +184,11 @@ export async function runCopilot(
 	const mode: "resume" | "new" = sessionId ? "resume" : "new";
 	const outputFormat = hook.visible ? "text" : "json";
 	const cwd = hook.workdir ?? process.cwd();
-	const args = spawnArgs(prompt, cwd, sessionId, hook.permissionMode, outputFormat, hook.model);
+	const args = spawnArgs(prompt, cwd, sessionId, hook.permissionMode, outputFormat, hook.model, hook.effort);
 
 	fs.mkdirSync(logsDir(), { recursive: true });
 	const logFile = path.join(logsDir(), `${event.hook}-${Date.now()}.log`);
+	noteEffort("copilot", hook.effort, logFile);
 
 	const run = wrapForSandbox(BINARY, args, hook);
 
