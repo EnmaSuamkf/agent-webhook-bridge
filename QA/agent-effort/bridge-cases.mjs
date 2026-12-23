@@ -66,7 +66,8 @@ for (const name of ['claude', 'copilot', 'codex', 'agent', 'free-code', 'docker'
 
 // --- Small helpers ------------------------------------------------------------------------------
 
-const check = (name, ok, detail = '') => ({ name, ok: Boolean(ok), detail: ok ? '' : String(detail) })
+// `actual` is what the check saw (an argv, a log line, a status), whether it passed or not, so the report can show it.
+const check = (name, ok, detail = '') => ({ name, ok: Boolean(ok), actual: String(detail), detail: ok ? '' : String(detail) })
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const countOf = (args, x) => args.filter((a) => a === x).length
 /** The `# effort ignored …` lines of a run log. */
@@ -216,7 +217,8 @@ async function C1() {
 	checks.push(check('new session: argv is exactly -p go --output-format json --effort high', same(fresh.argv, [...ROOT, '--effort', 'high']), JSON.stringify(fresh.argv)))
 	const resumed = await runAgent('c1-claude-resumed', 'spawn:claude', { effort: 'high', sessionId: CLAUDE_SID })
 	checks.push(check('resumed session: argv is exactly --resume <id> ... --effort high', same(resumed.argv, ['--resume', CLAUDE_SID, ...ROOT, '--effort', 'high']), JSON.stringify(resumed.argv)))
-	checks.push(check('--effort appears exactly once in each run', countOf(fresh.argv, '--effort') === 1 && countOf(resumed.argv, '--effort') === 1))
+	const counts = `--effort: ${countOf(fresh.argv, '--effort')} new, ${countOf(resumed.argv, '--effort')} resumed`
+	checks.push(check('--effort appears exactly once in each run', countOf(fresh.argv, '--effort') === 1 && countOf(resumed.argv, '--effort') === 1, counts))
 	return checks
 }
 
@@ -234,7 +236,8 @@ async function C2() {
 	)
 	const resumed = await runAgent('c2-copilot-resumed', 'spawn:copilot', { effort: 'high', sessionId: COPILOT_SID })
 	checks.push(check('resumed session: argv is exactly --resume=<id> ... --reasoning-effort high', same(resumed.argv, [...COPILOT_BASE, `--resume=${COPILOT_SID}`, ...READ_ONLY, '--reasoning-effort', 'high']), JSON.stringify(resumed.argv)))
-	checks.push(check('--reasoning-effort appears exactly once in each run', countOf(fresh.argv, '--reasoning-effort') === 1 && countOf(resumed.argv, '--reasoning-effort') === 1))
+	const counts = `--reasoning-effort: ${countOf(fresh.argv, '--reasoning-effort')} new, ${countOf(resumed.argv, '--reasoning-effort')} resumed`
+	checks.push(check('--reasoning-effort appears exactly once in each run', countOf(fresh.argv, '--reasoning-effort') === 1 && countOf(resumed.argv, '--reasoning-effort') === 1, counts))
 	return checks
 }
 
@@ -245,7 +248,8 @@ async function C3() {
 	checks.push(check('new session: argv is exactly ... -c model_reasoning_effort="high" -- go', same(fresh.argv, [...CODEX_BASE, '-c', 'model_reasoning_effort="high"', '--', 'go']), JSON.stringify(fresh.argv)))
 	const resumed = await runAgent('c3-codex-resumed', 'spawn:codex', { effort: 'high', sessionId: CODEX_SID })
 	checks.push(check('resumed session: argv is exactly ... -c model_reasoning_effort="high" resume <id> -- go', same(resumed.argv, [...CODEX_BASE, '-c', 'model_reasoning_effort="high"', 'resume', CODEX_SID, '--', 'go']), JSON.stringify(resumed.argv)))
-	checks.push(check('-c appears exactly once in each run', countOf(fresh.argv, '-c') === 1 && countOf(resumed.argv, '-c') === 1))
+	const counts = `-c: ${countOf(fresh.argv, '-c')} new, ${countOf(resumed.argv, '-c')} resumed`
+	checks.push(check('-c appears exactly once in each run', countOf(fresh.argv, '-c') === 1 && countOf(resumed.argv, '-c') === 1, counts))
 	return checks
 }
 
@@ -304,10 +308,10 @@ async function C6() {
 	checks.push(check('claude in docker: docker run, and the CLI after the image has --effort high', claude.argv[0] === 'run' && same(insideImage(claude.argv), ['claude', ...ROOT, '--effort', 'high']), JSON.stringify(claude.argv)))
 
 	const copilot = await runAgent('c6-copilot-resumed', 'spawn:copilot', { effort: 'high', sandbox, sessionId: COPILOT_SID })
-	checks.push(check('copilot in docker: the CLI after the image has --reasoning-effort high', same(insideImage(copilot.argv), ['copilot', ...COPILOT_BASE, `--resume=${COPILOT_SID}`, ...READ_ONLY, '--reasoning-effort', 'high']), JSON.stringify(copilot.argv)))
+	checks.push(check('copilot in docker: docker run, and the CLI after the image has --reasoning-effort high', copilot.argv[0] === 'run' && same(insideImage(copilot.argv), ['copilot', ...COPILOT_BASE, `--resume=${COPILOT_SID}`, ...READ_ONLY, '--reasoning-effort', 'high']), JSON.stringify(copilot.argv)))
 
 	const codex = await runAgent('c6-codex-resumed', 'spawn:codex', { effort: 'high', sandbox, sessionId: CODEX_SID })
-	checks.push(check('codex in docker: the CLI after the image has -c model_reasoning_effort="high" before resume', same(insideImage(codex.argv), ['codex', ...CODEX_BASE, '-c', 'model_reasoning_effort="high"', 'resume', CODEX_SID, '--', 'go']), JSON.stringify(codex.argv)))
+	checks.push(check('codex in docker: docker run, and the CLI after the image has -c model_reasoning_effort="high" before resume', codex.argv[0] === 'run' && same(insideImage(codex.argv), ['codex', ...CODEX_BASE, '-c', 'model_reasoning_effort="high"', 'resume', CODEX_SID, '--', 'go']), JSON.stringify(codex.argv)))
 	return checks
 }
 
@@ -315,11 +319,11 @@ async function C6() {
 async function C7() {
 	const checks = []
 	const health = await (await fetch(brokerUrl('/health'))).json()
-	checks.push(check('/health: ok, and capabilities are preflight, failure_kind and effort, in that order', health.ok === true && same(health.capabilities, CAPABILITIES), JSON.stringify(health)))
+	checks.push(check('/health: ok, and capabilities are preflight, failure_kind and effort, in that order', health.ok === true && same(health.capabilities, CAPABILITIES), `GET ${brokerUrl('/health')} -> ${JSON.stringify(health)}`))
 	if (process.env.QA_AWB_URL) {
 		const base = process.env.QA_AWB_URL.replace(/\/$/, '')
 		const stack = await fetch(`${base}/health`).then((r) => r.json()).catch((err) => ({ error: String(err) }))
-		checks.push(check('QA stack: /health lists the capabilities (QA_AWB_URL)', same(stack.capabilities, CAPABILITIES), JSON.stringify(stack)))
+		checks.push(check('QA stack: /health lists the capabilities (QA_AWB_URL)', same(stack.capabilities, CAPABILITIES), `GET ${base}/health -> ${JSON.stringify(stack)}`))
 	}
 	return checks
 }
@@ -338,11 +342,11 @@ async function C8() {
 	}
 
 	const added = awb('add', 'c8-ok', '--runner', 'claude', '--effort', 'high')
-	checks.push(check('awb add --effort high exits 0', added.status === 0, `${added.status} ${added.err}`))
+	checks.push(check('awb add --effort high exits 0', added.status === 0, `$ awb add c8-ok --runner claude --effort high -> exit ${added.status}${added.err ? `; ${added.err.trim()}` : ''}`))
 	const stored = existsSync(hooksFile) ? JSON.parse(readFileSync(hooksFile, 'utf8')).hooks['c8-ok'] : undefined
-	checks.push(check('hooks.json stores effort "high" on the hook', stored?.effort === 'high', JSON.stringify(stored)))
+	checks.push(check('hooks.json stores effort "high" on the hook', stored?.effort === 'high', `hooks.json: "c8-ok": ${JSON.stringify(stored)}`))
 	const listed = awb('list')
-	checks.push(check('awb list prints the effort', listed.status === 0 && /^Effort:\s+high$/m.test(listed.out), listed.out))
+	checks.push(check('awb list prints the effort', listed.status === 0 && /^Effort:\s+high$/m.test(listed.out), `$ awb list -> ${listed.out.split('\n').filter((l) => /^(Hook|Effort)/.test(l)).join(' | ')}`))
 
 	const refusals = [
 		['an unknown level for claude', ['add', 'c8-turbo', '--runner', 'claude', '--effort', 'turbo'], 'low, medium, high, xhigh, max'],
@@ -352,8 +356,9 @@ async function C8() {
 	for (const [label, args, needle] of refusals) {
 		const before = readFileSync(hooksFile, 'utf8')
 		const r = awb(...args)
-		checks.push(check(`${label}: refused with a useful message, exit 1`, r.status === 1 && r.err.includes(needle), `${r.status} ${r.err}`))
-		checks.push(check(`${label}: stores nothing`, readFileSync(hooksFile, 'utf8') === before, 'hooks.json changed'))
+		checks.push(check(`${label}: refused with a useful message, exit 1`, r.status === 1 && r.err.includes(needle), `$ awb ${args.join(' ')} -> exit ${r.status}; ${r.err.trim()}`))
+		const after = readFileSync(hooksFile, 'utf8')
+		checks.push(check(`${label}: stores nothing`, after === before, after === before ? `hooks.json unchanged (${before.length} bytes)` : 'hooks.json changed'))
 	}
 	return checks
 }
@@ -378,7 +383,7 @@ async function C9() {
 		const r = spawnSync(path, args, { env, encoding: 'utf8', timeout: 20000 })
 		const text = `${r.stdout ?? ''}${r.stderr ?? ''}`
 		const listed = new RegExp(`(^|[\\s,|])${flag}(?![\\w-])`, 'm').test(text)
-		checks.push(check(`${label} --help exits 0 and lists ${flag}`, r.status === 0 && listed, `exit ${r.status}; ${text.slice(0, 200)}`))
+		checks.push(check(`${label} --help exits 0 and lists ${flag}`, r.status === 0 && listed, `$ ${path} ${args.join(' ')} -> exit ${r.status}; ${text.slice(0, 200)}`))
 	}
 	help('claude', 'claude', ['--help'], '--effort')
 	help('copilot', 'copilot', ['--help'], '--reasoning-effort')
@@ -398,18 +403,31 @@ const CASES = [
 	['C9', 'the installed claude, copilot and codex --help know --effort, --reasoning-effort and --config', C9],
 ]
 
+/**
+ * The number of checks each case must run. A case that ends early, or skips a check, fails: "not tested" is not a pass.
+ * C7 runs one more check when QA_AWB_URL points at the QA stack.
+ */
+const EXPECTED = { C1: 3, C2: 3, C3: 3, C4: 20, C5: 8, C6: 3, C7: process.env.QA_AWB_URL ? 2 : 1, C8: 9, C9: 3 }
+
 async function runCase(id, name, body) {
 	const began = Date.now()
 	let checks
+	let executed = true
 	try {
 		checks = await body()
 	} catch (err) {
+		executed = false
 		checks = [check('the case ran to the end', false, err?.message ?? err)]
 	}
-	const ok = checks.every((c) => c.ok)
-	const failing = checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`).join(' | ')
+	const expected = EXPECTED[id]
+	const ranAll = checks.length === expected
+	const ok = executed && ranAll && checks.every((c) => c.ok)
+	const failing = [
+		...(ranAll ? [] : [`ran ${checks.length} of ${expected} checks`]),
+		...checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`),
+	].join(' | ')
 	console.log(ok ? `PASS ${id} ${name}` : `FAIL ${id} ${name} -- ${failing}`)
-	cases.push({ id, name, status: ok ? 'PASS' : 'FAIL', ms: Date.now() - began, checks })
+	cases.push({ id, name, status: ok ? 'PASS' : 'FAIL', ms: Date.now() - began, executed, expectedChecks: expected, checks })
 }
 
 // --- Stop everything this script started, then clean up ------------------------------------------
@@ -453,6 +471,7 @@ async function main() {
 	const failed = PLANNED - passed
 	const report = {
 		planned: PLANNED,
+		executed: cases.filter((c) => c.executed).length,
 		passed,
 		failed,
 		leftoverProcesses: leftover,
