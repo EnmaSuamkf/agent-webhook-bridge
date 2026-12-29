@@ -32,6 +32,7 @@ This is phase 1 of the roadmap (see [`PLAN.md`](PLAN.md)): broker + spawn adapte
 - [Current limitations](#current-limitations)
 - [free-code adapter](#free-code-adapter)
 - [Command reference](#command-reference)
+- [License](#license)
 
 ## Requirements
 
@@ -818,6 +819,12 @@ it's what the demo agent in [`PLAN.md §4.3`](PLAN.md) maps to once you swap `--
 | `awb url <name>` | Shows the URL and auth header for a hook. |
 | `awb events [name]` | Shows the most recently received events (and their status) from SQLite. |
 - Codex CLI uses `spawn:codex` with `codex exec --json` and resumes by thread UUID.
+
+## License
+
+agent-webhook-bridge is open source under the [MIT License](LICENSE). Copyright (c) 2026
+EnmaSuamkf. You may use, copy, modify and distribute it, including commercially, as long as the
+copyright and permission notice stay in the copies. The full text is in [`LICENSE`](LICENSE).
 
 ---
 

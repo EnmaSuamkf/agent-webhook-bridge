@@ -214,6 +214,16 @@ export function noteEffort(runner: EffortRunner, effort: string | null | undefin
 	if (note) fs.appendFileSync(logFile, note);
 }
 
+/**
+ * Opens a run log for appending. The file exists by the time this returns: a
+ * write stream creates it asynchronously, so a run that settles first could be
+ * read by its caller before the log is there.
+ */
+export function openRunLog(logFile: string): fs.WriteStream {
+	fs.appendFileSync(logFile, "");
+	return fs.createWriteStream(logFile, { flags: "a" });
+}
+
 function clip(text: string, max: number): string {
 	return text.length > max ? `${text.slice(0, max)}…` : text;
 }
@@ -513,7 +523,7 @@ export async function runVisible(
 			resolve({ ok: exitCode === 0, mode, exitCode, logFile });
 		});
 		child.on("error", (err) => {
-			const logStream = fs.createWriteStream(logFile, { flags: "a" });
+			const logStream = openRunLog(logFile);
 			logStream.write(`gnome-terminal unavailable (${String(err)}), falling back to hidden run\n`);
 			logStream.write(`${commandHeader(binary, args)}\ncwd: ${cwd}\n\n`);
 			// The check already ran for this run: the fallback must not ask it again.

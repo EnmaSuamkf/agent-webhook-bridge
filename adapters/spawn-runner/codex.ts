@@ -5,7 +5,7 @@ import { finished } from "node:stream/promises";
 import { logsDir, type HookConfig, type PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { effortLevel, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { effortLevel, noteEffort, openRunLog, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 import { codexUsageLimit } from "./usage-limit.ts";
 
 export function spawnArgs(prompt: string, session: string | undefined, permissions?: PermissionMode, model?: string, effort?: string) {
@@ -70,7 +70,7 @@ export async function runCodex(
 	const file = path.join(logsDir(), event.hook + "-" + Date.now() + ".log");
 	noteEffort("codex", hook.effort, file);
 	if (hook.visible) return runVisible(run.args, run.binary, cwd, mode, file, onSpawn, onStarted, run.env, gate);
-	const stream = fs.createWriteStream(file, { flags: "a" });
+	const stream = openRunLog(file);
 	const result = await runHidden(run.args, run.binary, cwd, mode, file, stream, onSpawn, onStarted, run.env, gate);
 	// The raw JSONL is kept for the usage-limit check: an incomplete turn that exited 0 loses its stdout below.
 	const raw = result.stdout ?? "";
