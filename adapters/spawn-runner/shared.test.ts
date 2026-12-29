@@ -32,7 +32,7 @@ echo "TOKEN_SHA: $(printf %s "$COPILOT_GITHUB_TOKEN" | sha256sum | cut -d' ' -f1
 process.env.PATH = `${bin}:${process.env.PATH}`;
 
 const { wrapForSandbox } = await import("./sandbox.ts");
-const { commandHeader, runHidden } = await import("./shared.ts");
+const { commandHeader, openRunLog, runHidden } = await import("./shared.ts");
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -74,4 +74,18 @@ test("commandHeader redacts a long NAME=value after -e, keeps short ones and pla
 
 test("commandHeader applies the display transform to non-env args", () => {
 	assert.equal(commandHeader("b", ["a", "p"], (x) => (x === "p" ? '"p"' : x)), '$ b a "p"');
+});
+
+test("openRunLog creates the run log before it returns, and appends to what is already there", async () => {
+	const fresh = path.join(tmp, "fresh-run.log");
+	const stream = openRunLog(fresh);
+	assert.equal(fs.existsSync(fresh), true, "the file must exist before the write stream has opened it");
+	await new Promise<void>((resolve) => stream.end(resolve));
+
+	const existing = path.join(tmp, "existing-run.log");
+	fs.writeFileSync(existing, "# earlier line\n");
+	const append = openRunLog(existing);
+	assert.equal(fs.readFileSync(existing, "utf8"), "# earlier line\n", "opening must not truncate or change the file");
+	await new Promise<void>((resolve) => append.end("appended\n", () => resolve()));
+	assert.equal(fs.readFileSync(existing, "utf8"), "# earlier line\nappended\n");
 });
