@@ -17,7 +17,7 @@ import { logsDir } from "../../broker/config.ts";
 import type { HookConfig, PermissionMode } from "../../broker/config.ts";
 import type { WebhookEvent } from "../../broker/types.ts";
 import { wrapForSandbox } from "./sandbox.ts";
-import { commandHeader, effortLevel, modelArgs, noteEffort, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
+import { commandHeader, effortLevel, modelArgs, noteEffort, openRunLog, renderPrompt, runHidden, runVisible, type PreflightGate, type RunResult, type SpawnHook, type StartedHook } from "./shared.ts";
 import { claudeUsageLimit } from "./usage-limit.ts";
 
 /** Alias kept so external callers that imported the old name keep compiling. */
@@ -86,7 +86,7 @@ export function runClaude(
 
 	// Hidden mode: Node owns the log file directly, so the header is written
 	// here up front (there's no terminal shell to print its own).
-	const logStream = fs.createWriteStream(logFile, { flags: "a" });
+	const logStream = openRunLog(logFile);
 	logStream.write(`${commandHeader(run.binary, run.args, (a) => (a === prompt ? JSON.stringify(a) : a))}\ncwd: ${cwd}\n\n`);
 	return runHidden(run.args, run.binary, cwd, mode, logFile, logStream, onSpawn, onStarted, run.env, gate).then(withUsageLimit);
 }
